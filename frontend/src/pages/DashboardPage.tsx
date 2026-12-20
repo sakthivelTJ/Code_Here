@@ -2,28 +2,28 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  Activity,
   ArrowRight,
+  Award,
+  BarChart3,
   CheckCircle2,
   ClipboardList,
   Code2,
-  Database,
+  Compass,
   Save,
-  Shield,
   Sparkles,
+  Target,
+  TrendingUp,
 } from 'lucide-react';
 import { Navbar } from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
-import { healthService } from '../services/healthService';
-import { questionService } from '../services/questionService';
+import { analyticsService } from '../services/analyticsService';
 import { extractApiError } from '../services/apiClient';
-import { HealthStatus } from '../types/auth';
-import { QuestionBankStats } from '../types/question';
+import { AnalyticsDashboard } from '../types/analytics';
 
 export const DashboardPage: React.FC = () => {
   const { user, updateProfile } = useAuth();
-  const [health, setHealth] = useState<HealthStatus | null>(null);
-  const [bankStats, setBankStats] = useState<QuestionBankStats | null>(null);
+  const [analytics, setAnalytics] = useState<AnalyticsDashboard | null>(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(true);
 
   const [fullName, setFullName] = useState(user?.fullName || '');
   const [targetRole, setTargetRole] = useState(user?.targetRole || 'TCS NQT Candidate');
@@ -37,8 +37,11 @@ export const DashboardPage: React.FC = () => {
   const [saveFeedback, setSaveFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
-    healthService.getHealth().then(setHealth).catch(() => setHealth(null));
-    questionService.getStats().then(setBankStats).catch(() => setBankStats(null));
+    analyticsService
+      .getDashboard()
+      .then(setAnalytics)
+      .catch(() => setAnalytics(null))
+      .finally(() => setAnalyticsLoading(false));
   }, []);
 
   const handleProfileSave = async (e: React.FormEvent) => {
@@ -53,7 +56,7 @@ export const DashboardPage: React.FC = () => {
         graduationYear: graduationYear ? Number(graduationYear) : undefined,
         preferredLanguage,
       });
-      setSaveFeedback({ type: 'ok', text: 'Profile updated and persisted to MySQL.' });
+      setSaveFeedback({ type: 'ok', text: 'Profile updated and saved.' });
     } catch (err) {
       setSaveFeedback({ type: 'err', text: extractApiError(err).message });
     } finally {
@@ -80,60 +83,72 @@ export const DashboardPage: React.FC = () => {
               Welcome back, {user?.fullName}
             </h1>
             <p className="mt-1 text-sm text-slate-400">
-              Phase 1 foundation is active. Manage your candidate profile and inspect exam formats.
+              Track your exam readiness, launch randomized mock tests, and review your analytics.
             </p>
           </div>
 
-          <Link to="/exams" className="btn-primary self-start sm:self-auto">
-            <ClipboardList className="h-4 w-4" />
-            Browse Exam Formats
-            <ArrowRight className="h-4 w-4" />
-          </Link>
+          <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+            <Link to="/analytics" className="btn-secondary text-xs">
+              <BarChart3 className="h-4 w-4" />
+              Analytics
+            </Link>
+            <Link to="/exams" className="btn-primary">
+              <ClipboardList className="h-4 w-4" />
+              Browse Exam Formats
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
         </motion.div>
 
-        {/* System Status Row */}
+        {/* Quick Workspace Launch Row */}
         <section className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="card-panel p-5">
+          <Link
+            to="/exams"
+            className="card-panel group p-5 transition hover:border-indigo-500/60"
+          >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-400">API & Database</span>
-              <Database className="h-4 w-4 text-cyan-400" />
+              <span className="text-xs font-medium text-slate-400">Mock Exams</span>
+              <ClipboardList className="h-4 w-4 text-indigo-400 transition group-hover:scale-110" />
             </div>
-            <p className="mt-2 text-lg font-bold text-white">
-              {health?.database === 'CONNECTED' ? 'MySQL Connected' : 'Checking...'}
-            </p>
-            <p className="mt-1 font-mono text-xs text-slate-400">Schema: nqt_master</p>
-          </div>
+            <p className="mt-2 text-lg font-bold text-white">TCS NQT Tracks</p>
+            <p className="mt-1 text-xs text-slate-400">Foundation, Advanced & Custom Mocks →</p>
+          </Link>
 
-          <div className="card-panel p-5">
+          <Link
+            to="/coding"
+            className="card-panel group p-5 transition hover:border-cyan-500/60"
+          >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-400">JWT Session</span>
-              <Shield className="h-4 w-4 text-emerald-400" />
+              <span className="text-xs font-medium text-slate-400">Coding Sandbox</span>
+              <Code2 className="h-4 w-4 text-cyan-400 transition group-hover:scale-110" />
             </div>
-            <p className="mt-2 text-lg font-bold text-white">Authenticated</p>
-            <p className="mt-1 font-mono text-xs text-slate-400">{user?.role}</p>
-          </div>
+            <p className="mt-2 text-lg font-bold text-white">Practice Coding</p>
+            <p className="mt-1 text-xs text-slate-400">Java, Python & C++ with test cases →</p>
+          </Link>
 
-          <div className="card-panel p-5">
+          <Link
+            to="/ai-studio"
+            className="card-panel group p-5 transition hover:border-amber-500/60"
+          >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-400">AI Question Engine</span>
-              <Sparkles className="h-4 w-4 text-amber-400" />
+              <span className="text-xs font-medium text-slate-400">AI Studio</span>
+              <Sparkles className="h-4 w-4 text-amber-400 transition group-hover:scale-110" />
             </div>
-            <p className="mt-2 text-lg font-bold text-white">
-              {health?.integrations.gemini.enabled ? 'Active' : 'Placeholder'}
-            </p>
-            <p className="mt-1 text-xs text-slate-400">Scheduled for AI Phase</p>
-          </div>
+            <p className="mt-2 text-lg font-bold text-white">Pattern & AI Lab</p>
+            <p className="mt-1 text-xs text-slate-400">Generate & inspect study patterns →</p>
+          </Link>
 
-          <div className="card-panel p-5">
+          <Link
+            to="/analytics"
+            className="card-panel group p-5 transition hover:border-emerald-500/60"
+          >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-400">Judge0 Sandbox</span>
-              <Code2 className="h-4 w-4 text-indigo-400" />
+              <span className="text-xs font-medium text-slate-400">Performance</span>
+              <TrendingUp className="h-4 w-4 text-emerald-400 transition group-hover:scale-110" />
             </div>
-            <p className="mt-2 text-lg font-bold text-white">
-              {health?.integrations.judge0.enabled ? 'Active' : 'Placeholder'}
-            </p>
-            <p className="mt-1 text-xs text-slate-400">Scheduled for Coding Phase</p>
-          </div>
+            <p className="mt-2 text-lg font-bold text-white">Detailed Analytics</p>
+            <p className="mt-1 text-xs text-slate-400">Weakness detection & topic mastery →</p>
+          </Link>
         </section>
 
         {/* Main Content Grid */}
@@ -143,7 +158,7 @@ export const DashboardPage: React.FC = () => {
               <div>
                 <h2 className="text-lg font-semibold text-white">Candidate Profile</h2>
                 <p className="text-xs text-slate-400">
-                  Saved in MySQL (<code className="font-mono text-slate-300">user_profiles</code>)
+                  Keep your target track and preferred coding language up to date.
                 </p>
               </div>
             </div>
@@ -235,47 +250,99 @@ export const DashboardPage: React.FC = () => {
             </form>
           </div>
 
-          <div className="card-panel p-6">
-            <div className="mb-4 flex items-center gap-2">
-              <Activity className="h-4 w-4 text-indigo-400" />
-              <h2 className="text-lg font-semibold text-white">Roadmap Progress</h2>
-            </div>
-            <ul className="space-y-3 text-xs">
-              <li className="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-emerald-200">
-                <span>1. Auth, MySQL & Dashboard</span>
-                <span className="font-mono font-semibold">DONE</span>
-              </li>
-              <li className="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-emerald-200">
-                <span>
-                  2. Verified Question Bank ({bankStats?.totalApproved ?? 0} approved)
+          {/* Performance Snapshot Card (replaces Roadmap Progress) */}
+          <div className="card-panel flex flex-col justify-between p-6">
+            <div>
+              <div className="mb-4 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <BarChart3 className="h-4 w-4 text-indigo-400" />
+                  <h2 className="text-lg font-semibold text-white">Performance Overview</h2>
+                </div>
+                <span className="rounded bg-indigo-500/15 px-2 py-0.5 font-mono text-[10px] text-indigo-300">
+                  LIVE STATS
                 </span>
-                <span className="font-mono font-semibold">DONE</span>
-              </li>
-              <li className="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-emerald-200">
-                <span>3. Randomized Exam & Quant Engine</span>
-                <span className="font-mono font-semibold">DONE</span>
-              </li>
-              <li className="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-emerald-200">
-                <span>4. Live Exam Runner & Grading</span>
-                <span className="font-mono font-semibold">DONE</span>
-              </li>
-              <li className="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-emerald-200">
-                <span>5. Monaco Coding & Judge0</span>
-                <span className="font-mono font-semibold">DONE</span>
-              </li>
-              <li className="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-emerald-200">
-                <span>6. Gemini AI & 10-Step Validator</span>
-                <span className="font-mono font-semibold">DONE</span>
-              </li>
-              <li className="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-emerald-200">
-                <span>7. Analytics, Adaptive & Weakness</span>
-                <span className="font-mono font-semibold">DONE</span>
-              </li>
-              <li className="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-emerald-200">
-                <span>8. Admin Governance & Docker</span>
-                <span className="font-mono font-semibold">ACTIVE</span>
-              </li>
-            </ul>
+              </div>
+
+              {analyticsLoading ? (
+                <div className="py-10 text-center text-xs text-slate-400">
+                  Loading performance metrics...
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-xl border border-borderSubtle bg-canvas/70 p-4">
+                    <div className="flex items-center justify-between text-[11px] text-slate-400">
+                      <span>Overall Success</span>
+                      <Award className="h-3.5 w-3.5 text-amber-400" />
+                    </div>
+                    <p className="mt-2 text-2xl font-bold text-amber-300">
+                      {analytics?.averageScorePct ?? 0}%
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-400">
+                      Best: {analytics?.highestScorePct ?? 0}%
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-borderSubtle bg-canvas/70 p-4">
+                    <div className="flex items-center justify-between text-[11px] text-slate-400">
+                      <span>Mocks Attempted</span>
+                      <ClipboardList className="h-3.5 w-3.5 text-indigo-400" />
+                    </div>
+                    <p className="mt-2 text-2xl font-bold text-white">
+                      {analytics?.totalMockAttempts ?? 0}
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-400">
+                      {analytics?.totalQuestionsAttempted ?? 0} answered
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-borderSubtle bg-canvas/70 p-4">
+                    <div className="flex items-center justify-between text-[11px] text-slate-400">
+                      <span>Overall Accuracy</span>
+                      <Target className="h-3.5 w-3.5 text-emerald-400" />
+                    </div>
+                    <p className="mt-2 text-2xl font-bold text-emerald-300">
+                      {analytics?.overallAccuracyPct ?? 0}%
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-400">
+                      Avg {analytics?.averageSolvingTimeSeconds ?? 0}s / q
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-borderSubtle bg-canvas/70 p-4">
+                    <div className="flex items-center justify-between text-[11px] text-slate-400">
+                      <span>Coding Success</span>
+                      <Code2 className="h-3.5 w-3.5 text-cyan-400" />
+                    </div>
+                    <p className="mt-2 text-2xl font-bold text-cyan-300">
+                      {analytics?.codingSuccessRatePct ?? 0}%
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-400">
+                      {analytics?.codingAcceptedCount ?? 0}/{analytics?.codingSubmissionsCount ?? 0}{' '}
+                      accepted
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {analytics?.recommendedNextMockReason && (
+                <div className="mt-4 rounded-lg border border-indigo-500/30 bg-indigo-500/10 p-3 text-xs text-indigo-200">
+                  <span className="font-semibold text-indigo-300">Next Focus: </span>
+                  {analytics.recommendedNextMockReason}
+                </div>
+              )}
+            </div>
+
+            <div className="mt-5 flex flex-col gap-2.5 border-t border-borderSubtle pt-4">
+              <Link to="/analytics" className="btn-primary w-full justify-center text-xs">
+                <BarChart3 className="h-4 w-4" />
+                Open Analytics Page
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link to="/analytics" className="btn-secondary w-full justify-center text-xs">
+                <Compass className="h-4 w-4" />
+                View Weaknesses & Topic Mastery
+              </Link>
+            </div>
           </div>
         </section>
       </main>

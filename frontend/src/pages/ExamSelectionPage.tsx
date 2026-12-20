@@ -4,10 +4,12 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  Building2,
   Clock,
   Code2,
   History,
   Layers,
+  Lock,
   Shuffle,
   Sliders,
   Sparkles,
@@ -33,8 +35,62 @@ const DIFFICULTY_MODES: Array<{ value: DifficultyFilterMode; label: string; hint
   { value: 'CUSTOM', label: 'Custom % Split', hint: 'Set your own difficulty percentages' },
 ];
 
+const TcsNqtLogo: React.FC<{ size?: 'md' | 'lg' }> = ({ size = 'lg' }) => (
+  <div
+    className={`inline-flex shrink-0 items-center justify-center rounded-2xl border border-indigo-500/40 bg-gradient-to-br from-indigo-600/30 via-cyan-500/20 to-indigo-900/40 shadow-lg shadow-indigo-500/10 ${
+      size === 'lg' ? 'h-16 w-16' : 'h-12 w-12 rounded-xl'
+    }`}
+  >
+    <svg
+      viewBox="0 0 64 64"
+      className={size === 'lg' ? 'h-11 w-11' : 'h-8 w-8'}
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <rect x="4" y="4" width="56" height="56" rx="14" stroke="#818CF8" strokeOpacity="0.5" strokeWidth="2" />
+      <path d="M14 22H30M22 22V38" stroke="#E0E7FF" strokeWidth="3.5" strokeLinecap="round" />
+      <path d="M35 38V22L48 38V22" stroke="#22D3EE" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+      <text
+        x="32"
+        y="52"
+        textAnchor="middle"
+        fill="#A5B4FC"
+        fontSize="9"
+        fontWeight="700"
+        fontFamily="monospace"
+      >
+        NQT
+      </text>
+    </svg>
+  </div>
+);
+
+interface UpcomingTrack {
+  id: string;
+  name: string;
+  subtitle: string;
+  badge: string;
+}
+
+const UPCOMING_TRACKS: UpcomingTrack[] = [
+  {
+    id: 'INFOSYS',
+    name: 'Infosys',
+    subtitle: 'SP / DSE & Systems Engineer practice tracks (Coming Soon)',
+    badge: 'UPCOMING',
+  },
+  {
+    id: 'DELOITTE',
+    name: 'Deloitte',
+    subtitle: 'NLA Aptitude, Verbal & Coding assessment pack (Coming Soon)',
+    badge: 'UPCOMING',
+  },
+];
+
 export const ExamSelectionPage: React.FC = () => {
   const navigate = useNavigate();
+  const [selectedTrack, setSelectedTrack] = useState<'TCS_NQT' | null>(null);
   const [packs, setPacks] = useState<ExamPack[]>([]);
   const [attempts, setAttempts] = useState<ExamAttemptSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -148,19 +204,35 @@ export const ExamSelectionPage: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-borderSubtle pb-6">
           <div>
             <p className="font-mono text-xs uppercase tracking-wider text-indigo-400">
-              Phase 3 · Randomized Exam Engine
+              {selectedTrack === 'TCS_NQT' ? 'TCS NQT Practice Track' : 'Assessment Tracks'}
             </p>
-            <h1 className="mt-1 text-2xl font-bold text-white">Exam Formats & Mock Builder</h1>
+            <h1 className="mt-1 text-2xl font-bold text-white">
+              {selectedTrack === 'TCS_NQT'
+                ? 'TCS NQT Exam Formats & Mock Builder'
+                : 'Choose Your Assessment Track'}
+            </h1>
             <p className="mt-1 text-sm text-slate-400">
-              Every attempt generates a fresh randomized question set with shuffled options,
-              exposure balancing, and seeded quant generation. Formats are configurable practice
-              models, not official TCS hiring specifications.
+              {selectedTrack === 'TCS_NQT'
+                ? 'Configurable TCS NQT practice formats with randomized question sets, shuffled options, and seeded generation. Practice models only — not official hiring criteria.'
+                : 'Select a hiring track to explore its exam formats, section mocks, and practice packs.'}
             </p>
           </div>
-          <Link to="/dashboard" className="btn-secondary text-xs">
-            <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedTrack && (
+              <button
+                type="button"
+                onClick={() => setSelectedTrack(null)}
+                className="btn-secondary text-xs"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                All Tracks
+              </button>
+            )}
+            <Link to="/dashboard" className="btn-secondary text-xs">
+              <ArrowLeft className="h-4 w-4" />
+              Back to Dashboard
+            </Link>
+          </div>
         </div>
 
         {error && (
@@ -172,61 +244,156 @@ export const ExamSelectionPage: React.FC = () => {
 
         {loading ? (
           <div className="py-12 text-center text-sm text-slate-400">Loading exam formats...</div>
-        ) : (
-          <div className="mt-6 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {packs.map((pack) => {
-              const totalQ = pack.sections.reduce((acc, s) => acc + s.questionCount, 0);
-              return (
-                <div key={pack.id} className="card-panel flex flex-col justify-between p-6">
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-md border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 font-mono text-[11px] text-indigo-300">
-                        {pack.examMode === 'PRACTICE' ? 'PRACTICE' : 'TIMED MOCK'}
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-xs text-slate-400">
-                        <Clock className="h-3.5 w-3.5" />
-                        {pack.totalDurationMinutes > 0 ? `${pack.totalDurationMinutes} mins` : 'Untimed'}
-                      </span>
-                    </div>
-
-                    <h2 className="mt-4 text-lg font-semibold text-white">{pack.title}</h2>
-                    <p className="mt-2 text-sm text-slate-400">{pack.description}</p>
-
-                    <div className="mt-4 space-y-1.5 rounded-lg border border-borderSubtle bg-canvas/70 p-3 text-xs text-slate-300">
-                      <div className="flex items-center justify-between font-mono text-[11px] text-slate-400">
-                        <span>{pack.sections.length} section(s)</span>
-                        <span>{totalQ} questions</span>
-                      </div>
-                      {pack.sections.map((sec) => (
-                        <div key={sec.id} className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 truncate">
-                            {sec.sectionType === 'CODING' ? (
-                              <Code2 className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
-                            ) : (
-                              <Layers className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
-                            )}
-                            {sec.title}
-                          </span>
-                          <span className="shrink-0 font-mono text-[11px] text-slate-400">
-                            {sec.questionCount}q
-                          </span>
-                        </div>
-                      ))}
-                    </div>
+        ) : !selectedTrack ? (
+          <div className="mt-6 space-y-6">
+            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+              {/* Primary TCS NQT Track Card */}
+              <button
+                type="button"
+                onClick={() => setSelectedTrack('TCS_NQT')}
+                className="card-panel group flex flex-col justify-between p-6 text-left transition hover:border-indigo-500/70 hover:bg-surface/90"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-4">
+                    <TcsNqtLogo size="lg" />
+                    <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-emerald-300">
+                      {packs.length} EXAM FORMATS
+                    </span>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => openConfig(pack)}
-                    className="btn-primary mt-6 w-full text-xs"
-                  >
-                    <Shuffle className="h-4 w-4" />
-                    Configure & Generate Exam
-                    <ArrowRight className="h-4 w-4" />
-                  </button>
+                  <h2 className="mt-5 text-xl font-bold text-white group-hover:text-indigo-300">
+                    TCS NQT
+                  </h2>
+                  <p className="mt-2 text-sm text-slate-400">
+                    Complete configurable TCS NQT practice suite: Foundation, Advanced Quantitative,
+                    Coding, Digital, Prime, Topic Practice & Custom Mock Builder.
+                  </p>
+
+                  <div className="mt-4 flex flex-wrap gap-1.5">
+                    {['Numerical', 'Verbal', 'Reasoning', 'Advanced', 'Coding'].map((tag) => (
+                      <span
+                        key={tag}
+                        className="rounded border border-borderSubtle bg-canvas/80 px-2 py-0.5 font-mono text-[11px] text-slate-300"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-              );
-            })}
+
+                <div className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-indigo-400 group-hover:text-indigo-300">
+                  Open TCS NQT Exam Formats
+                  <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
+                </div>
+              </button>
+
+              {/* Extensible Future Company Tracks */}
+              {UPCOMING_TRACKS.map((track) => (
+                <div
+                  key={track.id}
+                  className="card-panel flex flex-col justify-between border-dashed p-6 opacity-70"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="inline-flex h-16 w-16 items-center justify-center rounded-2xl border border-borderSubtle bg-canvas/80 text-slate-400">
+                        <Building2 className="h-7 w-7" />
+                      </div>
+                      <span className="inline-flex items-center gap-1 rounded-md border border-slate-600/40 bg-slate-800/60 px-2.5 py-1 font-mono text-[11px] text-slate-400">
+                        <Lock className="h-3 w-3" />
+                        {track.badge}
+                      </span>
+                    </div>
+
+                    <h2 className="mt-5 text-xl font-bold text-slate-200">{track.name}</h2>
+                    <p className="mt-2 text-sm text-slate-400">{track.subtitle}</p>
+                  </div>
+
+                  <p className="mt-6 font-mono text-xs text-slate-500">
+                    Track slot ready for future question packs
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="mt-6 space-y-6">
+            <div className="card-panel flex flex-wrap items-center justify-between gap-4 p-5">
+              <div className="flex items-center gap-4">
+                <TcsNqtLogo size="md" />
+                <div>
+                  <h2 className="text-lg font-bold text-white">TCS NQT Practice Formats</h2>
+                  <p className="text-xs text-slate-400">
+                    {packs.length} configurable mock exams & topic practice packs available
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedTrack(null)}
+                className="btn-secondary text-xs"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Switch Track
+              </button>
+            </div>
+
+            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+              {packs.map((pack) => {
+                const totalQ = pack.sections.reduce((acc, s) => acc + s.questionCount, 0);
+                return (
+                  <div key={pack.id} className="card-panel flex flex-col justify-between p-6">
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="rounded-md border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 font-mono text-[11px] text-indigo-300">
+                          {pack.examMode === 'PRACTICE' ? 'PRACTICE' : 'TIMED MOCK'}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-xs text-slate-400">
+                          <Clock className="h-3.5 w-3.5" />
+                          {pack.totalDurationMinutes > 0
+                            ? `${pack.totalDurationMinutes} mins`
+                            : 'Untimed'}
+                        </span>
+                      </div>
+
+                      <h2 className="mt-4 text-lg font-semibold text-white">{pack.title}</h2>
+                      <p className="mt-2 text-sm text-slate-400">{pack.description}</p>
+
+                      <div className="mt-4 space-y-1.5 rounded-lg border border-borderSubtle bg-canvas/70 p-3 text-xs text-slate-300">
+                        <div className="flex items-center justify-between font-mono text-[11px] text-slate-400">
+                          <span>{pack.sections.length} section(s)</span>
+                          <span>{totalQ} questions</span>
+                        </div>
+                        {pack.sections.map((sec) => (
+                          <div key={sec.id} className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 truncate">
+                              {sec.sectionType === 'CODING' ? (
+                                <Code2 className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
+                              ) : (
+                                <Layers className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
+                              )}
+                              {sec.title}
+                            </span>
+                            <span className="shrink-0 font-mono text-[11px] text-slate-400">
+                              {sec.questionCount}q
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => openConfig(pack)}
+                      className="btn-primary mt-6 w-full text-xs"
+                    >
+                      <Shuffle className="h-4 w-4" />
+                      Configure & Generate Exam
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 
