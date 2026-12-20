@@ -35,34 +35,21 @@ const DIFFICULTY_MODES: Array<{ value: DifficultyFilterMode; label: string; hint
   { value: 'CUSTOM', label: 'Custom % Split', hint: 'Set your own difficulty percentages' },
 ];
 
+const TCS_LOGO_URL =
+  'https://give.do/static/img/logos/19WJ/9aad65c4-4ada-437d-a056-cd099c1e88ef.png';
+
 const TcsNqtLogo: React.FC<{ size?: 'md' | 'lg' }> = ({ size = 'lg' }) => (
   <div
-    className={`inline-flex shrink-0 items-center justify-center rounded-2xl border border-indigo-500/40 bg-gradient-to-br from-indigo-600/30 via-cyan-500/20 to-indigo-900/40 shadow-lg shadow-indigo-500/10 ${
-      size === 'lg' ? 'h-16 w-16' : 'h-12 w-12 rounded-xl'
+    className={`inline-flex shrink-0 items-center justify-center overflow-hidden border border-indigo-400/30 bg-white shadow-lg shadow-indigo-500/10 ${
+      size === 'lg' ? 'h-16 w-16 rounded-2xl p-1.5' : 'h-12 w-12 rounded-xl p-1'
     }`}
   >
-    <svg
-      viewBox="0 0 64 64"
-      className={size === 'lg' ? 'h-11 w-11' : 'h-8 w-8'}
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-    >
-      <rect x="4" y="4" width="56" height="56" rx="14" stroke="#818CF8" strokeOpacity="0.5" strokeWidth="2" />
-      <path d="M14 22H30M22 22V38" stroke="#E0E7FF" strokeWidth="3.5" strokeLinecap="round" />
-      <path d="M35 38V22L48 38V22" stroke="#22D3EE" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-      <text
-        x="32"
-        y="52"
-        textAnchor="middle"
-        fill="#A5B4FC"
-        fontSize="9"
-        fontWeight="700"
-        fontFamily="monospace"
-      >
-        NQT
-      </text>
-    </svg>
+    <img
+      src={TCS_LOGO_URL}
+      alt="TCS NQT"
+      className="h-full w-full object-contain"
+      loading="lazy"
+    />
   </div>
 );
 
