@@ -16,6 +16,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { Navbar } from '../components/Navbar';
+import { useTheme } from '../context/ThemeContext';
 import { codingService } from '../services/codingService';
 import { extractApiError } from '../services/apiClient';
 import { CodingLanguage, CodingProblem, CodingSubmission } from '../types/coding';
@@ -36,6 +37,7 @@ function starterForLanguage(problem: CodingProblem, lang: CodingLanguage): strin
 
 export const CodingWorkspacePage: React.FC = () => {
   const { problemId } = useParams();
+  const { isDark } = useTheme();
   const [problems, setProblems] = useState<CodingProblem[]>([]);
   const [selectedProblem, setSelectedProblem] = useState<CodingProblem | null>(null);
   const [language, setLanguage] = useState<CodingLanguage>('JAVA_21');
@@ -377,7 +379,7 @@ export const CodingWorkspacePage: React.FC = () => {
                   <Editor
                     height="100%"
                     language={monacoLang}
-                    theme="vs-dark"
+                    theme={isDark ? 'vs-dark' : 'light'}
                     value={code}
                     onChange={(val) => setCode(val ?? '')}
                     options={{

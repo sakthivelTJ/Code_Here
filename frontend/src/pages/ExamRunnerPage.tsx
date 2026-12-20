@@ -17,6 +17,7 @@ import {
   Sun,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { examService } from '../services/examService';
 import { extractApiError } from '../services/apiClient';
 import {
@@ -39,6 +40,7 @@ export const ExamRunnerPage: React.FC = () => {
   const numericAttemptId = Number(attemptId);
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { isDark: darkExamTheme, toggleTheme } = useTheme();
 
   const [session, setSession] = useState<ExamSession | null>(null);
   const [responses, setResponses] = useState<Record<number, SavedResponseItem>>({});
@@ -56,7 +58,6 @@ export const ExamRunnerPage: React.FC = () => {
   );
   const [fullscreenError, setFullscreenError] = useState<string | null>(null);
   const [fullscreenExitCount, setFullscreenExitCount] = useState(0);
-  const [darkExamTheme, setDarkExamTheme] = useState(true);
   const [tabSwitches, setTabSwitches] = useState(0);
   const [focusLosses, setFocusLosses] = useState(0);
   const [proctorWarning, setProctorWarning] = useState<string | null>(null);
@@ -421,10 +422,8 @@ export const ExamRunnerPage: React.FC = () => {
     session.sectionNavigationLocked &&
     session.activeSectionOrder < maxSectionOrder;
 
-  const themeBg = darkExamTheme ? 'bg-[#080c14] text-slate-100' : 'bg-slate-100 text-slate-900';
-  const cardBg = darkExamTheme
-    ? 'border-borderSubtle bg-[#0f1623]'
-    : 'border-slate-300 bg-white';
+  const themeBg = 'bg-canvas text-ink';
+  const cardBg = 'border-borderSubtle bg-surface';
   const subText = darkExamTheme ? 'text-slate-400' : 'text-slate-600';
   const activeFeedback = feedbackMap[currentQuestion.examQuestionId];
 
@@ -475,11 +474,21 @@ export const ExamRunnerPage: React.FC = () => {
 
             <button
               type="button"
-              onClick={() => setDarkExamTheme((d) => !d)}
-              className="rounded-lg border border-borderSubtle p-2 hover:bg-indigo-500/10"
-              title="Toggle Dark / Light Theme"
+              onClick={toggleTheme}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-borderSubtle px-2.5 py-1.5 text-xs font-medium hover:bg-indigo-500/10"
+              title={darkExamTheme ? 'Switch to Bright Mode' : 'Switch to Dark Mode'}
             >
-              {darkExamTheme ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              {darkExamTheme ? (
+                <>
+                  <Sun className="h-3.5 w-3.5 text-amber-400" />
+                  <span className="hidden sm:inline">Bright</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="h-3.5 w-3.5 text-indigo-600" />
+                  <span className="hidden sm:inline">Dark</span>
+                </>
+              )}
             </button>
 
             {isFullscreen ? (

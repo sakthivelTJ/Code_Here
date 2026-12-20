@@ -9,18 +9,22 @@ import {
   Database,
   LayoutDashboard,
   LogOut,
+  Moon,
   Save,
   Shield,
+  Sun,
   Terminal,
   User,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { appConfig } from '../config/appConfig';
 import { extractApiError } from '../services/apiClient';
 
 export const Navbar: React.FC = () => {
   const { user, isAuthenticated, logout, updateProfile } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -134,6 +138,26 @@ export const Navbar: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={isDark ? 'Switch to Bright Mode' : 'Switch to Dark Mode'}
+              aria-label={isDark ? 'Switch to Bright Mode' : 'Switch to Dark Mode'}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-borderSubtle bg-elevated px-2.5 py-1.5 text-xs font-medium text-ink transition hover:border-indigo-500/50 hover:bg-indigo-500/10"
+            >
+              {isDark ? (
+                <>
+                  <Sun className="h-3.5 w-3.5 text-amber-400" />
+                  <span className="hidden sm:inline">Bright</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="h-3.5 w-3.5 text-indigo-600" />
+                  <span className="hidden sm:inline">Dark</span>
+                </>
+              )}
+            </button>
+
             {isAuthenticated && user ? (
               <>
                 <div className="hidden text-right sm:block">

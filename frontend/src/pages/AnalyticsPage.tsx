@@ -25,6 +25,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { Navbar } from '../components/Navbar';
+import { useTheme } from '../context/ThemeContext';
 import { analyticsService } from '../services/analyticsService';
 import { extractApiError } from '../services/apiClient';
 import {
@@ -35,6 +36,7 @@ import {
 import { ExamSection } from '../types/question';
 
 export const AnalyticsPage: React.FC = () => {
+  const { isDark } = useTheme();
   const [dashboard, setDashboard] = useState<AnalyticsDashboard | null>(null);
   const [weaknesses, setWeaknesses] = useState<WeaknessReport | null>(null);
   const [adaptiveProfiles, setAdaptiveProfiles] = useState<AdaptiveProfile[]>([]);
@@ -191,14 +193,25 @@ export const AnalyticsPage: React.FC = () => {
                   <div className="h-64 w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <AreaChart data={dashboard.performanceTrend}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#222f47" />
-                        <XAxis dataKey="label" stroke="#94a3b8" fontSize={11} />
-                        <YAxis domain={[0, 100]} stroke="#94a3b8" fontSize={11} />
+                        <CartesianGrid
+                          strokeDasharray="3 3"
+                          stroke={isDark ? '#203a48' : '#cbd8e1'}
+                        />
+                        <XAxis
+                          dataKey="label"
+                          stroke={isDark ? '#94a3b8' : '#475569'}
+                          fontSize={11}
+                        />
+                        <YAxis
+                          domain={[0, 100]}
+                          stroke={isDark ? '#94a3b8' : '#475569'}
+                          fontSize={11}
+                        />
                         <Tooltip
                           contentStyle={{
-                            backgroundColor: '#0f1623',
-                            borderColor: '#222f47',
-                            color: '#f1f5f9',
+                            backgroundColor: isDark ? '#0c181f' : '#ffffff',
+                            borderColor: isDark ? '#203a48' : '#cbd8e1',
+                            color: isDark ? '#f1f5f9' : '#0f172a',
                             fontSize: '12px',
                           }}
                         />
@@ -206,16 +219,16 @@ export const AnalyticsPage: React.FC = () => {
                           type="monotone"
                           dataKey="scorePct"
                           name="Score %"
-                          stroke="#6366f1"
-                          fill="#6366f1"
+                          stroke="#14b8a6"
+                          fill="#14b8a6"
                           fillOpacity={0.2}
                         />
                         <Area
                           type="monotone"
                           dataKey="accuracyPct"
                           name="Accuracy %"
-                          stroke="#22d3ee"
-                          fill="#22d3ee"
+                          stroke="#06b6d4"
+                          fill="#06b6d4"
                           fillOpacity={0.15}
                         />
                       </AreaChart>
@@ -231,14 +244,25 @@ export const AnalyticsPage: React.FC = () => {
                 <div className="h-64 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={dashboard.difficultyPerformance}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#222f47" />
-                      <XAxis dataKey="difficulty" stroke="#94a3b8" fontSize={11} />
-                      <YAxis domain={[0, 100]} stroke="#94a3b8" fontSize={11} />
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        stroke={isDark ? '#203a48' : '#cbd8e1'}
+                      />
+                      <XAxis
+                        dataKey="difficulty"
+                        stroke={isDark ? '#94a3b8' : '#475569'}
+                        fontSize={11}
+                      />
+                      <YAxis
+                        domain={[0, 100]}
+                        stroke={isDark ? '#94a3b8' : '#475569'}
+                        fontSize={11}
+                      />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: '#0f1623',
-                          borderColor: '#222f47',
-                          color: '#f1f5f9',
+                          backgroundColor: isDark ? '#0c181f' : '#ffffff',
+                          borderColor: isDark ? '#203a48' : '#cbd8e1',
+                          color: isDark ? '#f1f5f9' : '#0f172a',
                           fontSize: '12px',
                         }}
                       />
@@ -261,18 +285,29 @@ export const AnalyticsPage: React.FC = () => {
                   <div className="h-56 w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={dashboard.sectionPerformance}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#222f47" />
-                        <XAxis dataKey="section" stroke="#94a3b8" fontSize={10} />
-                        <YAxis domain={[0, 100]} stroke="#94a3b8" fontSize={11} />
+                        <CartesianGrid
+                          strokeDasharray="3 3"
+                          stroke={isDark ? '#203a48' : '#cbd8e1'}
+                        />
+                        <XAxis
+                          dataKey="section"
+                          stroke={isDark ? '#94a3b8' : '#475569'}
+                          fontSize={10}
+                        />
+                        <YAxis
+                          domain={[0, 100]}
+                          stroke={isDark ? '#94a3b8' : '#475569'}
+                          fontSize={11}
+                        />
                         <Tooltip
                           contentStyle={{
-                            backgroundColor: '#0f1623',
-                            borderColor: '#222f47',
-                            color: '#f1f5f9',
+                            backgroundColor: isDark ? '#0c181f' : '#ffffff',
+                            borderColor: isDark ? '#203a48' : '#cbd8e1',
+                            color: isDark ? '#f1f5f9' : '#0f172a',
                             fontSize: '12px',
                           }}
                         />
-                        <Bar dataKey="accuracyPct" name="Accuracy %" fill="#818cf8" radius={[6, 6, 0, 0]} />
+                        <Bar dataKey="accuracyPct" name="Accuracy %" fill="#14b8a6" radius={[6, 6, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
