@@ -26,14 +26,97 @@ import {
 } from '../types/exam';
 import { DifficultyLevel, ExamSection } from '../types/question';
 
-const DIFFICULTY_MODES: Array<{ value: DifficultyFilterMode; label: string; hint: string }> = [
-  { value: 'MIXED', label: 'Mixed (Default)', hint: '20% Easy · 40% Med · 30% Hard · 10% Expert' },
-  { value: 'EASY', label: 'Easy Only', hint: '100% Fundamental concepts' },
-  { value: 'MEDIUM', label: 'Medium Only', hint: '100% Multi-step problems' },
-  { value: 'HARD', label: 'Hard Only', hint: '100% Complex reasoning' },
-  { value: 'EXPERT', label: 'Expert Only', hint: '100% Prime-level challenges' },
-  { value: 'CUSTOM', label: 'Custom % Split', hint: 'Set your own difficulty percentages' },
+const DIFFICULTY_MODES: Array<{
+  value: DifficultyFilterMode;
+  label: string;
+  badge: string;
+  hint: string;
+  idleClass: string;
+  activeClass: string;
+  badgeClass: string;
+  dotClass: string;
+}> = [
+  {
+    value: 'MIXED',
+    label: 'Mixed (Default)',
+    badge: 'BALANCED',
+    hint: '20% Easy · 40% Med · 30% Hard · 10% Expert',
+    idleClass:
+      'border-indigo-500/30 bg-indigo-500/[0.06] text-indigo-100 hover:border-indigo-400/70 hover:bg-indigo-500/15',
+    activeClass:
+      'border-indigo-400 bg-indigo-500/25 text-white ring-2 ring-indigo-500/40 shadow-lg shadow-indigo-500/15',
+    badgeClass: 'bg-indigo-500/25 text-indigo-200 border-indigo-400/40',
+    dotClass: 'bg-indigo-400',
+  },
+  {
+    value: 'EASY',
+    label: 'Easy Only',
+    badge: 'LEVEL 1',
+    hint: '100% Fundamental concepts',
+    idleClass:
+      'border-emerald-500/30 bg-emerald-500/[0.06] text-emerald-100 hover:border-emerald-400/70 hover:bg-emerald-500/15',
+    activeClass:
+      'border-emerald-400 bg-emerald-500/25 text-white ring-2 ring-emerald-500/40 shadow-lg shadow-emerald-500/15',
+    badgeClass: 'bg-emerald-500/25 text-emerald-200 border-emerald-400/40',
+    dotClass: 'bg-emerald-400',
+  },
+  {
+    value: 'MEDIUM',
+    label: 'Medium Only',
+    badge: 'LEVEL 2',
+    hint: '100% Multi-step problems',
+    idleClass:
+      'border-cyan-500/30 bg-cyan-500/[0.06] text-cyan-100 hover:border-cyan-400/70 hover:bg-cyan-500/15',
+    activeClass:
+      'border-cyan-400 bg-cyan-500/25 text-white ring-2 ring-cyan-500/40 shadow-lg shadow-cyan-500/15',
+    badgeClass: 'bg-cyan-500/25 text-cyan-200 border-cyan-400/40',
+    dotClass: 'bg-cyan-400',
+  },
+  {
+    value: 'HARD',
+    label: 'Hard Only',
+    badge: 'LEVEL 3',
+    hint: '100% Complex reasoning',
+    idleClass:
+      'border-amber-500/30 bg-amber-500/[0.06] text-amber-100 hover:border-amber-400/70 hover:bg-amber-500/15',
+    activeClass:
+      'border-amber-400 bg-amber-500/25 text-white ring-2 ring-amber-500/40 shadow-lg shadow-amber-500/15',
+    badgeClass: 'bg-amber-500/25 text-amber-200 border-amber-400/40',
+    dotClass: 'bg-amber-400',
+  },
+  {
+    value: 'EXPERT',
+    label: 'Expert Only',
+    badge: 'PRIME',
+    hint: '100% Prime-level challenges',
+    idleClass:
+      'border-rose-500/30 bg-rose-500/[0.06] text-rose-100 hover:border-rose-400/70 hover:bg-rose-500/15',
+    activeClass:
+      'border-rose-400 bg-rose-500/25 text-white ring-2 ring-rose-500/40 shadow-lg shadow-rose-500/15',
+    badgeClass: 'bg-rose-500/25 text-rose-200 border-rose-400/40',
+    dotClass: 'bg-rose-400',
+  },
+  {
+    value: 'CUSTOM',
+    label: 'Custom % Split',
+    badge: 'CUSTOM',
+    hint: 'Set your own difficulty percentages',
+    idleClass:
+      'border-purple-500/30 bg-purple-500/[0.06] text-purple-100 hover:border-purple-400/70 hover:bg-purple-500/15',
+    activeClass:
+      'border-purple-400 bg-purple-500/25 text-white ring-2 ring-purple-500/40 shadow-lg shadow-purple-500/15',
+    badgeClass: 'bg-purple-500/25 text-purple-200 border-purple-400/40',
+    dotClass: 'bg-purple-400',
+  },
 ];
+
+const SECTION_OVERRIDE_STYLES: Record<string, string> = {
+  '': 'border-borderSubtle bg-surface text-slate-300',
+  EASY: 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200',
+  MEDIUM: 'border-cyan-500/50 bg-cyan-500/15 text-cyan-200',
+  HARD: 'border-amber-500/50 bg-amber-500/15 text-amber-200',
+  EXPERT: 'border-rose-500/50 bg-rose-500/15 text-rose-200',
+};
 
 const TCS_LOGO_URL =
   'https://give.do/static/img/logos/19WJ/9aad65c4-4ada-437d-a056-cd099c1e88ef.png';
@@ -471,14 +554,36 @@ export const ExamSelectionPage: React.FC = () => {
                   <label className="mb-1.5 block text-xs font-medium text-slate-300">
                     Examination Mode
                   </label>
-                  <select
-                    value={examMode}
-                    onChange={(e) => setExamMode(e.target.value as ExamMode)}
-                    className="input-field"
-                  >
-                    <option value="REAL_EXAM">Real Exam Mode (Strict)</option>
-                    <option value="PRACTICE">Practice Mode</option>
-                  </select>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setExamMode('REAL_EXAM')}
+                      className={`rounded-lg border px-3 py-2.5 text-left text-xs transition ${
+                        examMode === 'REAL_EXAM'
+                          ? 'border-indigo-400 bg-indigo-500/20 font-semibold text-white ring-2 ring-indigo-500/35'
+                          : 'border-borderSubtle bg-canvas/70 text-slate-300 hover:border-indigo-500/40'
+                      }`}
+                    >
+                      <span className="block">Real Exam</span>
+                      <span className="mt-0.5 block text-[10px] font-normal text-slate-400">
+                        Strict timer & proctored
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setExamMode('PRACTICE')}
+                      className={`rounded-lg border px-3 py-2.5 text-left text-xs transition ${
+                        examMode === 'PRACTICE'
+                          ? 'border-emerald-400 bg-emerald-500/20 font-semibold text-white ring-2 ring-emerald-500/35'
+                          : 'border-borderSubtle bg-canvas/70 text-slate-300 hover:border-emerald-500/40'
+                      }`}
+                    >
+                      <span className="block">Practice Mode</span>
+                      <span className="mt-0.5 block text-[10px] font-normal text-slate-400">
+                        Hints & instant checks
+                      </span>
+                    </button>
+                  </div>
                 </div>
 
                 <div>
@@ -500,22 +605,35 @@ export const ExamSelectionPage: React.FC = () => {
                   <Sliders className="h-3.5 w-3.5 text-indigo-400" />
                   Difficulty Filter
                 </label>
-                <div className="grid gap-2 sm:grid-cols-3">
-                  {DIFFICULTY_MODES.map((dm) => (
-                    <button
-                      key={dm.value}
-                      type="button"
-                      onClick={() => setDifficultyMode(dm.value)}
-                      className={`rounded-lg border p-2.5 text-left transition ${
-                        difficultyMode === dm.value
-                          ? 'border-indigo-500 bg-indigo-500/15 text-white'
-                          : 'border-borderSubtle bg-canvas/70 text-slate-300 hover:border-slate-500'
-                      }`}
-                    >
-                      <p className="text-xs font-semibold">{dm.label}</p>
-                      <p className="mt-0.5 text-[10px] text-slate-400">{dm.hint}</p>
-                    </button>
-                  ))}
+                <div className="grid gap-2.5 sm:grid-cols-3">
+                  {DIFFICULTY_MODES.map((dm) => {
+                    const isSelected = difficultyMode === dm.value;
+                    return (
+                      <button
+                        key={dm.value}
+                        type="button"
+                        onClick={() => setDifficultyMode(dm.value)}
+                        className={`rounded-xl border p-3 text-left transition duration-150 ${
+                          isSelected ? dm.activeClass : dm.idleClass
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                            <span className={`h-2 w-2 rounded-full ${dm.dotClass}`} />
+                            {dm.label}
+                          </span>
+                          <span
+                            className={`rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold ${dm.badgeClass}`}
+                          >
+                            {dm.badge}
+                          </span>
+                        </div>
+                        <p className="mt-1.5 text-[10px] leading-snug text-slate-300/80">
+                          {dm.hint}
+                        </p>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -598,7 +716,9 @@ export const ExamSelectionPage: React.FC = () => {
                               [sec.sectionType]: (e.target.value as DifficultyLevel) || undefined,
                             }))
                           }
-                          className="rounded border border-borderSubtle bg-surface px-2 py-1 text-xs text-slate-200"
+                          className={`rounded-md border px-2.5 py-1 text-xs font-medium transition ${
+                            SECTION_OVERRIDE_STYLES[sectionOverrides[sec.sectionType] || '']
+                          }`}
                         >
                           <option value="">Use Global</option>
                           <option value="EASY">EASY</option>
@@ -664,11 +784,15 @@ export const ExamSelectionPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSelectedPack(null)}
-                  className="btn-secondary"
+                  className="rounded-lg border border-slate-600/60 bg-slate-800/70 px-4 py-2 text-xs font-semibold text-slate-200 transition hover:border-rose-500/50 hover:bg-rose-500/10 hover:text-rose-200"
                 >
                   Cancel
                 </button>
-                <button type="submit" disabled={generating} className="btn-primary">
+                <button
+                  type="submit"
+                  disabled={generating}
+                  className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 via-indigo-500 to-cyan-500 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-indigo-500/25 transition hover:from-indigo-500 hover:to-cyan-400 disabled:opacity-60"
+                >
                   <Sparkles className="h-4 w-4" />
                   {generating ? 'Generating Exam...' : 'Generate Randomized Exam'}
                 </button>
