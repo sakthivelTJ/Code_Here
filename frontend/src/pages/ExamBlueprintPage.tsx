@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -21,12 +21,26 @@ import { GeneratedExam } from '../types/exam';
 
 export const ExamBlueprintPage: React.FC = () => {
   const { attemptId } = useParams();
+  const navigate = useNavigate();
   const location = useLocation();
   const preloaded = (location.state as { generatedExam?: GeneratedExam } | null)?.generatedExam || null;
 
   const [examData, setExamData] = useState<GeneratedExam | null>(preloaded);
   const [loading, setLoading] = useState(!preloaded);
   const [error, setError] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+
+  const handleStartExam = async () => {
+    if (!attemptId || starting) return;
+    setStarting(true);
+    try {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen().catch(() => {});
+      }
+    } finally {
+      navigate(`/exams/attempt/${attemptId}/run`);
+    }
+  };
 
   useEffect(() => {
     if (preloaded || !attemptId) return;
@@ -229,6 +243,14 @@ export const ExamBlueprintPage: React.FC = () => {
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
                     <span>
+                      <strong>Fullscreen mode is compulsory</strong> for the entire exam. Exiting
+                      fullscreen pauses access and logs a proctor event until you re-enter
+                      fullscreen.
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                    <span>
                       In Real Exam mode, tab switches and focus changes are logged, and the exam
                       auto-submits when time expires.
                     </span>
@@ -271,13 +293,20 @@ export const ExamBlueprintPage: React.FC = () => {
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 ) : (
-                  <Link to={`/exams/attempt/${attemptId}/run`} className="btn-primary px-6 py-3">
+                  <button
+                    type="button"
+                    disabled={starting}
+                    onClick={() => void handleStartExam()}
+                    className="btn-primary px-6 py-3"
+                  >
                     <Play className="h-4 w-4" />
-                    {examData.attempt.status === 'IN_PROGRESS'
-                      ? 'Resume Exam Now'
-                      : 'Start Exam Now'}
+                    {starting
+                      ? 'Entering Fullscreen...'
+                      : examData.attempt.status === 'IN_PROGRESS'
+                        ? 'Resume Exam Now'
+                        : 'Start Exam Now'}
                     <ArrowRight className="h-4 w-4" />
-                  </Link>
+                  </button>
                 )}
               </div>
             </section>

@@ -11,7 +11,6 @@ import {
   Eye,
   Lock,
   Maximize2,
-  Minimize2,
   Moon,
   Send,
   ShieldAlert,
@@ -52,8 +51,11 @@ export const ExamRunnerPage: React.FC = () => {
   const [saveBanner, setSaveBanner] = useState<string>('Synced');
   const [submitting, setSubmitting] = useState(false);
   const [showConfirmSubmit, setShowConfirmSubmit] = useState(false);
-  const [showFullscreenPrompt, setShowFullscreenPrompt] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(() =>
+    Boolean(document.fullscreenElement)
+  );
+  const [fullscreenError, setFullscreenError] = useState<string | null>(null);
+  const [fullscreenExitCount, setFullscreenExitCount] = useState(0);
   const [darkExamTheme, setDarkExamTheme] = useState(true);
   const [tabSwitches, setTabSwitches] = useState(0);
   const [focusLosses, setFocusLosses] = useState(0);
@@ -93,10 +95,7 @@ export const ExamRunnerPage: React.FC = () => {
           (q) => q.sectionOrder === data.activeSectionOrder
         );
         setCurrentIndex(firstActiveIdx >= 0 ? firstActiveIdx : 0);
-
-        if (data.examMode === 'REAL_EXAM' && !document.fullscreenElement) {
-          setShowFullscreenPrompt(true);
-        }
+        setIsFullscreen(Boolean(document.fullscreenElement));
       })
       .catch((err) => {
         const apiErr = extractApiError(err);
@@ -185,7 +184,11 @@ export const ExamRunnerPage: React.FC = () => {
     const onFullscreen = () => {
       const active = Boolean(document.fullscreenElement);
       setIsFullscreen(active);
-      if (!active && session.examMode === 'REAL_EXAM') {
+      if (active) {
+        setFullscreenError(null);
+      } else {
+        setFullscreenExitCount((c) => c + 1);
+        setProctorWarning('Fullscreen mode is compulsory. Re-enter fullscreen to continue.');
         void examService.logProctorEvent(numericAttemptId, 'FULLSCREEN_EXIT', 'Exited fullscreen');
       }
     };
@@ -337,7 +340,7 @@ export const ExamRunnerPage: React.FC = () => {
   // Keyboard shortcuts: 1-4 select options, ArrowRight/Left navigate, M marks for review
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (showConfirmSubmit || !currentQuestion) return;
+      if (!isFullscreen || showConfirmSubmit || !currentQuestion) return;
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
@@ -361,6 +364,7 @@ export const ExamRunnerPage: React.FC = () => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    isFullscreen,
     showConfirmSubmit,
     currentQuestion,
     currentIndex,
@@ -378,16 +382,17 @@ export const ExamRunnerPage: React.FC = () => {
     return { answered, marked, unanswered, total: list.length };
   }, [responses]);
 
-  const toggleFullscreen = async () => {
+  const enterFullscreen = async () => {
+    setFullscreenError(null);
     try {
       if (!document.fullscreenElement) {
         await document.documentElement.requestFullscreen();
-        setShowFullscreenPrompt(false);
-      } else {
-        await document.exitFullscreen();
       }
+      setIsFullscreen(Boolean(document.fullscreenElement));
     } catch {
-      setShowFullscreenPrompt(false);
+      setFullscreenError(
+        'Browser blocked fullscreen automatically. Please allow fullscreen permission or press F11 / click the button again.'
+      );
     }
   };
 
@@ -477,14 +482,25 @@ export const ExamRunnerPage: React.FC = () => {
               {darkExamTheme ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
 
-            <button
-              type="button"
-              onClick={() => void toggleFullscreen()}
-              className="rounded-lg border border-borderSubtle p-2 hover:bg-indigo-500/10"
-              title="Toggle Fullscreen"
-            >
-              {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-            </button>
+            {isFullscreen ? (
+              <span
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-medium text-emerald-300"
+                title="Compulsory Fullscreen Active"
+              >
+                <Lock className="h-3.5 w-3.5" />
+                Fullscreen
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void enterFullscreen()}
+                className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/25"
+                title="Enter Fullscreen"
+              >
+                <Maximize2 className="h-3.5 w-3.5" />
+                Enter Fullscreen
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -799,29 +815,49 @@ export const ExamRunnerPage: React.FC = () => {
         </aside>
       </div>
 
-      {/* Fullscreen Prompt Modal */}
-      {showFullscreenPrompt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="card-panel w-full max-w-md p-6">
-            <h2 className="text-lg font-bold text-white">Recommended: Fullscreen Exam Mode</h2>
+      {/* Compulsory Fullscreen Blocking Gate */}
+      {!isFullscreen && !showConfirmSubmit && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-4 backdrop-blur-md">
+          <div className="card-panel w-full max-w-md border-indigo-500/40 p-6 text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-indigo-500/40 bg-indigo-500/15 text-indigo-300">
+              <Maximize2 className="h-6 w-6" />
+            </div>
+            <h2 className="mt-4 text-lg font-bold text-white">
+              Fullscreen Mode Is Compulsory
+            </h2>
             <p className="mt-2 text-xs leading-relaxed text-slate-300">
-              For realistic exam simulation, switch to fullscreen mode. Tab switches and window
-              focus losses are recorded in your integrity log.
+              You must stay in fullscreen mode for the entire duration of the exam. The exam
+              questions and controls remain locked until you enter fullscreen.
             </p>
-            <div className="mt-5 flex justify-end gap-3">
+
+            {fullscreenExitCount > 0 && (
+              <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                Fullscreen exit #{fullscreenExitCount} has been recorded in your proctoring log.
+              </div>
+            )}
+
+            {fullscreenError && (
+              <div className="mt-3 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+                {fullscreenError}
+              </div>
+            )}
+
+            <div className="mt-6 flex flex-col gap-2.5">
               <button
                 type="button"
-                onClick={() => setShowFullscreenPrompt(false)}
-                className="btn-secondary text-xs"
+                onClick={() => void enterFullscreen()}
+                className="btn-primary w-full justify-center py-2.5 text-xs"
               >
-                Continue Windowed
+                <Maximize2 className="h-4 w-4" />
+                Enter Fullscreen to Continue Exam
               </button>
               <button
                 type="button"
-                onClick={() => void toggleFullscreen()}
-                className="btn-primary text-xs"
+                onClick={() => setShowConfirmSubmit(true)}
+                className="btn-secondary w-full justify-center text-xs"
               >
-                Enter Fullscreen
+                <Send className="h-3.5 w-3.5" />
+                Submit & End Exam
               </button>
             </div>
           </div>
