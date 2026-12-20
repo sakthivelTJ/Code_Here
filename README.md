@@ -169,6 +169,9 @@ To also run self-hosted Judge0 CE:
 docker compose -f docker-compose.judge0.yml up -d
 ```
 
+## 7. Railway Deployment
+See [docs/RAILWAY_DEPLOY.md](docs/RAILWAY_DEPLOY.md) for step-by-step instructions to deploy MySQL + Backend + Frontend on Railway.
+
 ---
 
 ## 5. Running Automated Backend Tests
