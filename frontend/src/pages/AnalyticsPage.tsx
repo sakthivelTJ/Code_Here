@@ -219,17 +219,17 @@ export const AnalyticsPage: React.FC = () => {
                           type="monotone"
                           dataKey="scorePct"
                           name="Score %"
-                          stroke="#61892F"
-                          fill="#61892F"
-                          fillOpacity={0.25}
+                          stroke="#268826"
+                          fill="#005500"
+                          fillOpacity={0.35}
                         />
                         <Area
                           type="monotone"
                           dataKey="accuracyPct"
                           name="Accuracy %"
-                          stroke="#3f5e1c"
-                          fill="#3f5e1c"
-                          fillOpacity={0.2}
+                          stroke="#58b058"
+                          fill="#268826"
+                          fillOpacity={0.22}
                         />
                       </AreaChart>
                     </ResponsiveContainer>
@@ -266,7 +266,7 @@ export const AnalyticsPage: React.FC = () => {
                           fontSize: '12px',
                         }}
                       />
-                      <Bar dataKey="accuracyPct" name="Accuracy %" fill="#4f7324" radius={[6, 6, 0, 0]} />
+                      <Bar dataKey="accuracyPct" name="Accuracy %" fill="#006e00" radius={[6, 6, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -307,7 +307,7 @@ export const AnalyticsPage: React.FC = () => {
                             fontSize: '12px',
                           }}
                         />
-                        <Bar dataKey="accuracyPct" name="Accuracy %" fill="#3f5e1c" radius={[6, 6, 0, 0]} />
+                        <Bar dataKey="accuracyPct" name="Accuracy %" fill="#005500" radius={[6, 6, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
