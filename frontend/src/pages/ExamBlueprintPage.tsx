@@ -267,7 +267,7 @@ export const ExamBlueprintPage: React.FC = () => {
             </section>
 
             {/* Primary CTA Below All Details */}
-            <section className="card-panel flex flex-col items-center justify-between gap-4 border-indigo-500/30 bg-gradient-to-r from-indigo-950/40 via-surface to-cyan-950/30 p-6 sm:flex-row">
+            <section className="card-panel flex flex-col items-center justify-between gap-4 border-indigo-500/35 bg-gradient-to-r from-indigo-950/40 via-surface to-indigo-950/30 p-6 sm:flex-row">
               <div>
                 <h3 className="text-base font-semibold text-white">
                   {isCompleted

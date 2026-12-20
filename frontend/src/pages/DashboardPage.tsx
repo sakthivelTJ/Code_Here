@@ -123,7 +123,7 @@ export const DashboardPage: React.FC = () => {
         {/* Main Content Grid */}
         <section className="mt-8 grid gap-6 lg:grid-cols-3">
           {/* Start Exam Launch Panel (replaces Candidate Profile) */}
-          <div className="card-panel flex flex-col justify-between border-indigo-500/30 bg-gradient-to-br from-indigo-950/35 via-surface to-cyan-950/20 p-6 lg:col-span-2">
+          <div className="card-panel flex flex-col justify-between border-indigo-500/35 bg-gradient-to-br from-indigo-950/35 via-surface to-indigo-950/20 p-6 lg:col-span-2">
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-md border border-indigo-500/30 bg-indigo-500/15 px-2.5 py-1 font-mono text-[11px] font-semibold text-indigo-300">
@@ -180,7 +180,7 @@ export const DashboardPage: React.FC = () => {
             <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-borderSubtle pt-5">
               <Link
                 to="/exams"
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-cyan-500 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-500/25 transition hover:from-indigo-500 hover:to-cyan-400"
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-indigo-400 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-500/25 transition hover:brightness-110"
               >
                 <Play className="h-4 w-4" />
                 Start Exam

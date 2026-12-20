@@ -4,21 +4,21 @@
 
 :root,
 html.light {
-  --color-canvas: 243 247 249;
+  --color-canvas: 245 247 245;
   --color-surface: 255 255 255;
-  --color-elevated: 232 240 244;
-  --color-border: 203 216 225;
-  --color-ink: 15 23 42;
-  --color-ink-muted: 71 85 105;
+  --color-elevated: 235 239 235;
+  --color-border: 205 211 207;
+  --color-ink: 34 38 41;
+  --color-ink-muted: 107 110 112;
 }
 
 html.dark {
-  --color-canvas: 7 15 20;
-  --color-surface: 12 24 31;
-  --color-elevated: 19 35 45;
-  --color-border: 32 58 72;
-  --color-ink: 241 245 249;
-  --color-ink-muted: 148 163 184;
+  --color-canvas: 34 38 41;
+  --color-surface: 46 50 54;
+  --color-elevated: 71 75 79;
+  --color-border: 92 96 100;
+  --color-ink: 245 247 248;
+  --color-ink-muted: 162 166 169;
 }
 
 @layer base {
@@ -27,13 +27,13 @@ html.dark {
   }
 
   html.dark select option {
-    background-color: #0c181f;
-    color: #f1f5f9;
+    background-color: #222629;
+    color: #f5f7f8;
   }
 
   html.light select option {
     background-color: #ffffff;
-    color: #0f172a;
+    color: #222629;
   }
 }
 
@@ -60,25 +60,34 @@ html.dark {
   }
 }
 
+/* Dark-mode charcoal slate-text harmony with #6B6E70 / #474B4F / #222629 */
+html.dark .text-slate-400 {
+  color: #a6aaad;
+}
+
+html.dark .text-slate-500 {
+  color: #6b6e70;
+}
+
 /* Bright (Light) Mode contrast calibration across dark-first Tailwind utilities */
 html.light .text-white {
-  color: #0f172a;
+  color: #222629;
 }
 
 html.light .text-slate-100 {
-  color: #0f172a;
+  color: #222629;
 }
 
 html.light .text-slate-200 {
-  color: #1e293b;
+  color: #34383c;
 }
 
 html.light .text-slate-300 {
-  color: #334155;
+  color: #474b4f;
 }
 
 html.light .text-slate-400 {
-  color: #475569;
+  color: #6b6e70;
 }
 
 /* Keep crisp white text inside filled primary/accent buttons & dark modals */
@@ -101,13 +110,13 @@ html.light .bg-emerald-600 .text-white {
 html.light .text-indigo-200,
 html.light .text-indigo-300,
 html.light .text-indigo-400 {
-  color: #0f766e;
+  color: #4e6f25;
 }
 
 html.light .text-emerald-200,
 html.light .text-emerald-300,
 html.light .text-emerald-400 {
-  color: #047857;
+  color: #3f5920;
 }
 
 html.light .text-cyan-200,
@@ -137,12 +146,14 @@ html.light .text-purple-400 {
 /* Soft light-mode equivalents for dark translucent hero/feature cards */
 html.light .from-indigo-950\/35,
 html.light .from-indigo-950\/40 {
-  --tw-gradient-from: rgb(204 251 241 / 0.65) var(--tw-gradient-from-position);
+  --tw-gradient-from: rgb(231 244 204 / 0.72) var(--tw-gradient-from-position);
 }
 
 html.light .to-cyan-950\/20,
-html.light .to-cyan-950\/30 {
-  --tw-gradient-to: rgb(224 242 254 / 0.65) var(--tw-gradient-to-position);
+html.light .to-cyan-950\/30,
+html.light .to-indigo-950\/20,
+html.light .to-indigo-950\/30 {
+  --tw-gradient-to: rgb(245 250 232 / 0.75) var(--tw-gradient-to-position);
 }
 
 html.light .bg-slate-800\/60,
