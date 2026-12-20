@@ -46,7 +46,7 @@ export const LoginPage: React.FC = () => {
           <div className="mb-6">
             <h1 className="text-2xl font-bold text-white">Candidate Sign In</h1>
             <p className="mt-1 text-sm text-slate-400">
-              Access your NQT MASTER workspace and preparation dashboard.
+              Access your Code_Here workspace and preparation dashboard.
             </p>
           </div>
 
@@ -101,7 +101,7 @@ export const LoginPage: React.FC = () => {
           </form>
 
           <p className="mt-6 text-center text-xs text-slate-400">
-            New to NQT MASTER?{' '}
+            New to Code_Here?{' '}
             <Link to="/register" className="font-semibold text-indigo-400 hover:text-indigo-300">
               Create candidate account
             </Link>

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { appConfig } from '../config/appConfig';
 import { examService } from '../services/examService';
 import { extractApiError } from '../services/apiClient';
 import {
@@ -449,7 +450,7 @@ export const ExamRunnerPage: React.FC = () => {
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="rounded bg-indigo-600 px-2 py-0.5 font-mono text-xs font-bold text-white">
-              NQT MASTER
+              {appConfig.appName}
             </span>
             <div>
               <h1 className="text-sm font-bold">{session.examTitle}</h1>

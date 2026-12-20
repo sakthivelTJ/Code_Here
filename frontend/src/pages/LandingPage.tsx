@@ -73,18 +73,18 @@ export const LandingPage: React.FC = () => {
           <div className="max-w-3xl">
             <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-1 text-xs font-medium text-indigo-300">
               <Sparkles className="h-3.5 w-3.5" />
-              Phase 1 Foundation — Authentication, MySQL & Candidate Portal
+              AI-Powered Assessment, Coding &amp; Placement Preparation
             </div>
 
             <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-5xl">
               Placement-Grade Preparation for{' '}
-              <span className="bg-gradient-to-r from-indigo-400 to-cyan-300 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-indigo-300 to-indigo-400 bg-clip-text text-transparent">
                 TCS NQT
               </span>
             </h1>
 
             <p className="mt-4 text-base leading-relaxed text-slate-300 sm:text-lg">
-              NQT MASTER is a full-stack online assessment platform engineered with React, TypeScript,
+              Code_Here is a full-stack online assessment platform engineered with React, TypeScript,
               Spring Boot, and MySQL. Built as a configurable practice environment for Foundation,
               Advanced Quantitative, and Coding assessments.
             </p>
