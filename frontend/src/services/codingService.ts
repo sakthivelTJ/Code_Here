@@ -1,0 +1,46 @@
+import { apiClient } from './apiClient';
+import { CodingLanguage, CodingProblem, CodingSubmission } from '../types/coding';
+
+export const codingService = {
+  async getSandboxStatus(): Promise<{ sandboxReady: boolean }> {
+    const { data } = await apiClient.get<{ sandboxReady: boolean }>('/coding/status');
+    return data;
+  },
+
+  async listProblems(): Promise<CodingProblem[]> {
+    const { data } = await apiClient.get<CodingProblem[]>('/coding/problems');
+    return data;
+  },
+
+  async getProblem(problemId: number): Promise<CodingProblem> {
+    const { data } = await apiClient.get<CodingProblem>(`/coding/problems/${problemId}`);
+    return data;
+  },
+
+  async runSamples(payload: {
+    problemId: number;
+    attemptId?: number;
+    language: CodingLanguage;
+    sourceCode: string;
+  }): Promise<CodingSubmission> {
+    const { data } = await apiClient.post<CodingSubmission>('/coding/run', payload);
+    return data;
+  },
+
+  async submitSolution(payload: {
+    problemId: number;
+    attemptId?: number;
+    language: CodingLanguage;
+    sourceCode: string;
+  }): Promise<CodingSubmission> {
+    const { data } = await apiClient.post<CodingSubmission>('/coding/submit', payload);
+    return data;
+  },
+
+  async listProblemSubmissions(problemId: number): Promise<CodingSubmission[]> {
+    const { data } = await apiClient.get<CodingSubmission[]>(
+      `/coding/problems/${problemId}/submissions`
+    );
+    return data;
+  },
+};

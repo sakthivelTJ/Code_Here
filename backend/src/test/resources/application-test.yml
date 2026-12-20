@@ -1,0 +1,20 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:nqt_master_test;MODE=MySQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+  flyway:
+    enabled: false
+
+app:
+  jwt:
+    secret: test-only-256-bit-secret-key-for-nqt-master-integration-tests-123456
+    expiration-ms: 900000
+    refresh-expiration-ms: 604800000

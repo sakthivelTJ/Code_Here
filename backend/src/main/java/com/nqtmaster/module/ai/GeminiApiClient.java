@@ -1,0 +1,185 @@
+package com.nqtmaster.module.ai;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.nqtmaster.config.AppProperties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpStatusCodeException;
+import org.springframework.web.client.RestClient;
+
+import java.util.List;
+import java.util.Map;
+
+@Component
+public class GeminiApiClient implements AiProviderClient {
+
+    private static final Logger log = LoggerFactory.getLogger(GeminiApiClient.class);
+    private static final String GEMINI_BASE_URL = "https://generativelanguage.googleapis.com";
+
+    private final AppProperties appProperties;
+    private final ObjectMapper objectMapper;
+    private final RestClient restClient;
+
+    public GeminiApiClient(AppProperties appProperties, ObjectMapper objectMapper, RestClient.Builder builder) {
+        this.appProperties = appProperties;
+        this.objectMapper = objectMapper;
+        this.restClient = builder.baseUrl(GEMINI_BASE_URL).build();
+    }
+
+    @Override
+    public boolean isAvailable() {
+        var cfg = appProperties.getAi().getGemini();
+        return cfg.isEnabled() && cfg.getApiKey() != null && !cfg.getApiKey().isBlank();
+    }
+
+    @Override
+    public String providerName() {
+        return "GOOGLE_GEMINI (" + appProperties.getAi().getGemini().getModel() + ")";
+    }
+
+    @Override
+    public List<GeneratedCandidate> generateBatch(GenerationPrompt prompt) {
+        String systemPrompt = """
+                You are an expert placement assessment author creating original multiple-choice questions for practice.
+                Do NOT copy or claim any question is an official past exam question.
+                Generate exactly %d original MCQ question(s) in strict JSON array format.
+                Section: %s | Topic: %s | Difficulty: %s | Target solving time: %d seconds.
+                Pattern guidance: %s
+                Each JSON array item MUST have exact keys:
+                "topic" (string), "subtopic" (string), "questionText" (string),
+                "options" (array of 4 distinct strings), "correctIndex" (integer 0-3),
+                "explanation" (string), "solutionSteps" (string), "formulaHint" (string), "expectedTimeSeconds" (integer).
+                """.formatted(
+                prompt.count(),
+                prompt.section().name(),
+                prompt.topic(),
+                prompt.difficulty().name(),
+                prompt.expectedTimeSeconds(),
+                prompt.patternGuidance()
+        );
+
+        String rawJson = callGeminiWithRetry(systemPrompt);
+        try {
+            return objectMapper.readValue(cleanJsonFence(rawJson), new TypeReference<>() {});
+        } catch (Exception ex) {
+            throw new IllegalStateException("Failed to parse Gemini batch JSON response: " + ex.getMessage(), ex);
+        }
+    }
+
+    @Override
+    public IndependentSolution solveIndependently(String questionText, List<String> options) {
+        StringBuilder optList = new StringBuilder();
+        for (int i = 0; i < options.size(); i++) {
+            optList.append(i).append(": ").append(options.get(i)).append("\n");
+        }
+
+        String solverPrompt = """
+                Solve this multiple-choice question independently from scratch and return strict JSON:
+                {"chosenIndex": <integer 0-based>, "reasoning": "<short verification>"}
+                Question:
+                %s
+                Options:
+                %s
+                """.formatted(questionText, optList);
+
+        String rawJson = callGeminiWithRetry(solverPrompt);
+        try {
+            return objectMapper.readValue(cleanJsonFence(rawJson), IndependentSolution.class);
+        } catch (Exception ex) {
+            throw new IllegalStateException("Failed to parse Gemini independent verification JSON: " + ex.getMessage(), ex);
+        }
+    }
+
+    @Override
+    public ExplanationDraft generateStructuredExplanation(String questionText, List<String> options, String correctOptionText) {
+        String prompt = """
+                Provide a clear educational explanation for this placement question in strict JSON:
+                {"explanationText":"...", "solutionSteps":"...", "shortTrick":"...", "alternativeApproach":"..."}
+                Question: %s
+                Options: %s
+                Correct Answer: %s
+                """.formatted(questionText, String.join(" | ", options), correctOptionText);
+
+        String rawJson = callGeminiWithRetry(prompt);
+        try {
+            return objectMapper.readValue(cleanJsonFence(rawJson), ExplanationDraft.class);
+        } catch (Exception ex) {
+            throw new IllegalStateException("Failed to parse Gemini explanation JSON: " + ex.getMessage(), ex);
+        }
+    }
+
+    private String callGeminiWithRetry(String promptText) {
+        if (!isAvailable()) {
+            throw new IllegalStateException("Gemini API is disabled or GEMINI_API_KEY is not configured.");
+        }
+
+        var cfg = appProperties.getAi().getGemini();
+        String uri = "/v1beta/models/" + cfg.getModel().trim() + ":generateContent?key=" + cfg.getApiKey().trim();
+
+        Map<String, Object> body = Map.of(
+                "contents", List.of(Map.of("parts", List.of(Map.of("text", promptText)))),
+                "generationConfig", Map.of(
+                        "temperature", 0.4,
+                        "responseMimeType", "application/json"
+                )
+        );
+
+        int maxAttempts = 3;
+        long backoffMs = 800L;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                JsonNode response = restClient.post()
+                        .uri(uri)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(body)
+                        .retrieve()
+                        .body(JsonNode.class);
+
+                String text = response != null
+                        ? response.path("candidates").path(0).path("content").path("parts").path(0).path("text").asText("")
+                        : "";
+                if (text.isBlank()) {
+                    throw new IllegalStateException("Gemini returned empty candidate text.");
+                }
+                return text;
+            } catch (HttpStatusCodeException ex) {
+                int code = ex.getStatusCode().value();
+                if ((code == 429 || code >= 500) && attempt < maxAttempts) {
+                    sleepQuietly(backoffMs);
+                    backoffMs *= 2;
+                    continue;
+                }
+                throw new IllegalStateException("Gemini HTTP error " + code);
+            } catch (Exception ex) {
+                if (attempt < maxAttempts) {
+                    sleepQuietly(backoffMs);
+                    backoffMs *= 2;
+                    continue;
+                }
+                log.warn("Gemini call failed after {} attempts: {}", maxAttempts, ex.getMessage());
+                throw new IllegalStateException("Gemini API unavailable: " + ex.getMessage(), ex);
+            }
+        }
+        throw new IllegalStateException("Gemini call exhausted retries.");
+    }
+
+    private static String cleanJsonFence(String raw) {
+        String trimmed = raw.trim();
+        if (trimmed.startsWith("```")) {
+            trimmed = trimmed.replaceAll("^```(?:json)?\\s*", "").replaceAll("\\s*```$", "");
+        }
+        return trimmed.trim();
+    }
+
+    private static void sleepQuietly(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException ignored) {
+            Thread.currentThread().interrupt();
+        }
+    }
+}

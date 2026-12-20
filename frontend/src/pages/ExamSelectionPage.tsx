@@ -1,0 +1,528 @@
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Clock,
+  Code2,
+  History,
+  Layers,
+  Shuffle,
+  Sliders,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import { Navbar } from '../components/Navbar';
+import { examService } from '../services/examService';
+import { extractApiError } from '../services/apiClient';
+import {
+  DifficultyFilterMode,
+  ExamAttemptSummary,
+  ExamMode,
+  ExamPack,
+} from '../types/exam';
+import { DifficultyLevel, ExamSection } from '../types/question';
+
+const DIFFICULTY_MODES: Array<{ value: DifficultyFilterMode; label: string; hint: string }> = [
+  { value: 'MIXED', label: 'Mixed (Default)', hint: '20% Easy · 40% Med · 30% Hard · 10% Expert' },
+  { value: 'EASY', label: 'Easy Only', hint: '100% Fundamental concepts' },
+  { value: 'MEDIUM', label: 'Medium Only', hint: '100% Multi-step problems' },
+  { value: 'HARD', label: 'Hard Only', hint: '100% Complex reasoning' },
+  { value: 'EXPERT', label: 'Expert Only', hint: '100% Prime-level challenges' },
+  { value: 'CUSTOM', label: 'Custom % Split', hint: 'Set your own difficulty percentages' },
+];
+
+export const ExamSelectionPage: React.FC = () => {
+  const navigate = useNavigate();
+  const [packs, setPacks] = useState<ExamPack[]>([]);
+  const [attempts, setAttempts] = useState<ExamAttemptSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Configuration Modal
+  const [selectedPack, setSelectedPack] = useState<ExamPack | null>(null);
+  const [examMode, setExamMode] = useState<ExamMode>('REAL_EXAM');
+  const [difficultyMode, setDifficultyMode] = useState<DifficultyFilterMode>('MIXED');
+  const [easyPct, setEasyPct] = useState(20);
+  const [mediumPct, setMediumPct] = useState(40);
+  const [hardPct, setHardPct] = useState(30);
+  const [expertPct, setExpertPct] = useState(10);
+  const [topicFilter, setTopicFilter] = useState('');
+  const [customSection, setCustomSection] = useState<ExamSection>('NUMERICAL');
+  const [customQuestionCount, setCustomQuestionCount] = useState('');
+  const [seedInput, setSeedInput] = useState('');
+  const [sectionOverrides, setSectionOverrides] = useState<Partial<Record<ExamSection, DifficultyLevel>>>({});
+  const [generating, setGenerating] = useState(false);
+  const [genError, setGenError] = useState<string | null>(null);
+
+  useEffect(() => {
+    Promise.all([examService.listPacks(), examService.listAttempts()])
+      .then(([packList, attemptList]) => {
+        setPacks(packList);
+        setAttempts(attemptList);
+      })
+      .catch((err) => setError(extractApiError(err).message))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const openConfig = (pack: ExamPack) => {
+    setSelectedPack(pack);
+    setExamMode(pack.examMode);
+    if (pack.code === 'PRIME_CHALLENGE') {
+      setDifficultyMode('CUSTOM');
+      setEasyPct(0);
+      setMediumPct(20);
+      setHardPct(50);
+      setExpertPct(30);
+    } else if (pack.code === 'DIGITAL_CHALLENGE') {
+      setDifficultyMode('CUSTOM');
+      setEasyPct(10);
+      setMediumPct(45);
+      setHardPct(35);
+      setExpertPct(10);
+    } else {
+      setDifficultyMode('MIXED');
+      setEasyPct(20);
+      setMediumPct(40);
+      setHardPct(30);
+      setExpertPct(10);
+    }
+    setTopicFilter('');
+    setCustomSection('NUMERICAL');
+    setCustomQuestionCount('');
+    setSeedInput('');
+    setSectionOverrides({});
+    setGenError(null);
+  };
+
+  const customSum = easyPct + mediumPct + hardPct + expertPct;
+
+  const handleGenerate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedPack) return;
+    if (difficultyMode === 'CUSTOM' && customSum !== 100) {
+      setGenError('Custom difficulty percentages must add up to exactly 100%.');
+      return;
+    }
+
+    setGenerating(true);
+    setGenError(null);
+    try {
+      const cleanedOverrides: Partial<Record<ExamSection, DifficultyLevel>> = {};
+      Object.entries(sectionOverrides).forEach(([k, v]) => {
+        if (v) cleanedOverrides[k as ExamSection] = v;
+      });
+
+      const generated = await examService.generateExam({
+        examCode: selectedPack.code,
+        examMode,
+        difficultyMode,
+        easyPct: difficultyMode === 'CUSTOM' ? easyPct : undefined,
+        mediumPct: difficultyMode === 'CUSTOM' ? mediumPct : undefined,
+        hardPct: difficultyMode === 'CUSTOM' ? hardPct : undefined,
+        expertPct: difficultyMode === 'CUSTOM' ? expertPct : undefined,
+        sectionDifficulties:
+          Object.keys(cleanedOverrides).length > 0 ? cleanedOverrides : undefined,
+        customSection: selectedPack.code === 'TOPIC_PRACTICE' ? customSection : undefined,
+        topicFilter: topicFilter.trim() || undefined,
+        customQuestionCount: customQuestionCount ? Number(customQuestionCount) : undefined,
+        seed: seedInput.trim() ? Number(seedInput.trim()) : undefined,
+      });
+
+      navigate(`/exams/attempt/${generated.attempt.attemptId}`, {
+        state: { generatedExam: generated },
+      });
+    } catch (err) {
+      setGenError(extractApiError(err).message);
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-canvas">
+      <Navbar />
+
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-borderSubtle pb-6">
+          <div>
+            <p className="font-mono text-xs uppercase tracking-wider text-indigo-400">
+              Phase 3 · Randomized Exam Engine
+            </p>
+            <h1 className="mt-1 text-2xl font-bold text-white">Exam Formats & Mock Builder</h1>
+            <p className="mt-1 text-sm text-slate-400">
+              Every attempt generates a fresh randomized question set with shuffled options,
+              exposure balancing, and seeded quant generation. Formats are configurable practice
+              models, not official TCS hiring specifications.
+            </p>
+          </div>
+          <Link to="/dashboard" className="btn-secondary text-xs">
+            <ArrowLeft className="h-4 w-4" />
+            Back to Dashboard
+          </Link>
+        </div>
+
+        {error && (
+          <div className="mt-6 flex items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {loading ? (
+          <div className="py-12 text-center text-sm text-slate-400">Loading exam formats...</div>
+        ) : (
+          <div className="mt-6 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {packs.map((pack) => {
+              const totalQ = pack.sections.reduce((acc, s) => acc + s.questionCount, 0);
+              return (
+                <div key={pack.id} className="card-panel flex flex-col justify-between p-6">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="rounded-md border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 font-mono text-[11px] text-indigo-300">
+                        {pack.examMode === 'PRACTICE' ? 'PRACTICE' : 'TIMED MOCK'}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-xs text-slate-400">
+                        <Clock className="h-3.5 w-3.5" />
+                        {pack.totalDurationMinutes > 0 ? `${pack.totalDurationMinutes} mins` : 'Untimed'}
+                      </span>
+                    </div>
+
+                    <h2 className="mt-4 text-lg font-semibold text-white">{pack.title}</h2>
+                    <p className="mt-2 text-sm text-slate-400">{pack.description}</p>
+
+                    <div className="mt-4 space-y-1.5 rounded-lg border border-borderSubtle bg-canvas/70 p-3 text-xs text-slate-300">
+                      <div className="flex items-center justify-between font-mono text-[11px] text-slate-400">
+                        <span>{pack.sections.length} section(s)</span>
+                        <span>{totalQ} questions</span>
+                      </div>
+                      {pack.sections.map((sec) => (
+                        <div key={sec.id} className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 truncate">
+                            {sec.sectionType === 'CODING' ? (
+                              <Code2 className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
+                            ) : (
+                              <Layers className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
+                            )}
+                            {sec.title}
+                          </span>
+                          <span className="shrink-0 font-mono text-[11px] text-slate-400">
+                            {sec.questionCount}q
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => openConfig(pack)}
+                    className="btn-primary mt-6 w-full text-xs"
+                  >
+                    <Shuffle className="h-4 w-4" />
+                    Configure & Generate Exam
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Recent Generated Attempts */}
+        {attempts.length > 0 && (
+          <section className="card-panel mt-10 p-6">
+            <div className="mb-4 flex items-center gap-2">
+              <History className="h-4 w-4 text-indigo-400" />
+              <h2 className="text-lg font-semibold text-white">Recent Generated Attempts</h2>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-borderSubtle text-slate-400">
+                  <tr>
+                    <th className="py-2 pr-4">Attempt</th>
+                    <th className="py-2 pr-4">Exam Pack</th>
+                    <th className="py-2 pr-4">Difficulty</th>
+                    <th className="py-2 pr-4">Questions</th>
+                    <th className="py-2 pr-4">Seed</th>
+                    <th className="py-2 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-borderSubtle">
+                  {attempts.slice(0, 8).map((a) => (
+                    <tr key={a.attemptId} className="text-slate-200">
+                      <td className="py-2.5 pr-4 font-mono">#{a.attemptId}</td>
+                      <td className="py-2.5 pr-4 font-medium">{a.examTitle}</td>
+                      <td className="py-2.5 pr-4 font-mono text-indigo-300">
+                        {a.difficultyMode} ({a.easyPct}/{a.mediumPct}/{a.hardPct}/{a.expertPct})
+                      </td>
+                      <td className="py-2.5 pr-4">{a.totalQuestions}</td>
+                      <td className="py-2.5 pr-4 font-mono text-slate-400">{a.randomSeed}</td>
+                      <td className="py-2.5 text-right">
+                        {a.status === 'SUBMITTED' || a.status === 'TIMED_OUT' ? (
+                          <Link
+                            to={`/exams/attempt/${a.attemptId}/results`}
+                            className="font-semibold text-emerald-400 hover:text-emerald-300"
+                          >
+                            View Results ({a.score}/{a.totalMarks}) →
+                          </Link>
+                        ) : (
+                          <Link
+                            to={`/exams/attempt/${a.attemptId}/run`}
+                            className="font-semibold text-indigo-400 hover:text-indigo-300"
+                          >
+                            {a.status === 'IN_PROGRESS' ? 'Resume Exam →' : 'Start Exam →'}
+                          </Link>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+      </main>
+
+      {/* Configuration Modal */}
+      {selectedPack && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+          <div className="card-panel max-h-[92vh] w-full max-w-2xl overflow-y-auto p-6">
+            <div className="mb-4 flex items-center justify-between border-b border-borderSubtle pb-3">
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-wider text-indigo-400">
+                  Randomized Exam Builder
+                </p>
+                <h2 className="text-lg font-bold text-white">{selectedPack.title}</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedPack(null)}
+                className="text-slate-400 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {genError && (
+              <div className="mb-4 rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200">
+                {genError}
+              </div>
+            )}
+
+            <form onSubmit={handleGenerate} className="space-y-5">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                    Examination Mode
+                  </label>
+                  <select
+                    value={examMode}
+                    onChange={(e) => setExamMode(e.target.value as ExamMode)}
+                    className="input-field"
+                  >
+                    <option value="REAL_EXAM">Real Exam Mode (Strict)</option>
+                    <option value="PRACTICE">Practice Mode</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                    Random Seed (Optional)
+                  </label>
+                  <input
+                    type="number"
+                    value={seedInput}
+                    onChange={(e) => setSeedInput(e.target.value)}
+                    placeholder="Auto-generated if empty"
+                    className="input-field font-mono"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-2 flex items-center gap-1.5 text-xs font-medium text-slate-300">
+                  <Sliders className="h-3.5 w-3.5 text-indigo-400" />
+                  Difficulty Filter
+                </label>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {DIFFICULTY_MODES.map((dm) => (
+                    <button
+                      key={dm.value}
+                      type="button"
+                      onClick={() => setDifficultyMode(dm.value)}
+                      className={`rounded-lg border p-2.5 text-left transition ${
+                        difficultyMode === dm.value
+                          ? 'border-indigo-500 bg-indigo-500/15 text-white'
+                          : 'border-borderSubtle bg-canvas/70 text-slate-300 hover:border-slate-500'
+                      }`}
+                    >
+                      <p className="text-xs font-semibold">{dm.label}</p>
+                      <p className="mt-0.5 text-[10px] text-slate-400">{dm.hint}</p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {difficultyMode === 'CUSTOM' && (
+                <div className="rounded-lg border border-borderSubtle bg-canvas/70 p-4">
+                  <div className="mb-2 flex items-center justify-between text-xs">
+                    <span className="font-medium text-slate-200">Custom Difficulty Mix</span>
+                    <span
+                      className={`font-mono font-semibold ${
+                        customSum === 100 ? 'text-emerald-400' : 'text-rose-400'
+                      }`}
+                    >
+                      Total: {customSum}%
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-3">
+                    <div>
+                      <label className="mb-1 block text-[11px] text-emerald-300">Easy %</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={easyPct}
+                        onChange={(e) => setEasyPct(Number(e.target.value))}
+                        className="input-field"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] text-cyan-300">Medium %</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={mediumPct}
+                        onChange={(e) => setMediumPct(Number(e.target.value))}
+                        className="input-field"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] text-amber-300">Hard %</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={hardPct}
+                        onChange={(e) => setHardPct(Number(e.target.value))}
+                        className="input-field"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] text-rose-300">Expert %</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={expertPct}
+                        onChange={(e) => setExpertPct(Number(e.target.value))}
+                        className="input-field"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Per-section difficulty overrides */}
+              {selectedPack.sections.length > 0 && (
+                <div className="rounded-lg border border-borderSubtle bg-canvas/60 p-4">
+                  <p className="mb-2 text-xs font-medium text-slate-300">
+                    Per-Section Difficulty Override (Optional)
+                  </p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {selectedPack.sections.map((sec) => (
+                      <div key={sec.id} className="flex items-center justify-between gap-2 text-xs">
+                        <span className="truncate text-slate-400">{sec.sectionType}</span>
+                        <select
+                          value={sectionOverrides[sec.sectionType] || ''}
+                          onChange={(e) =>
+                            setSectionOverrides((prev) => ({
+                              ...prev,
+                              [sec.sectionType]: (e.target.value as DifficultyLevel) || undefined,
+                            }))
+                          }
+                          className="rounded border border-borderSubtle bg-surface px-2 py-1 text-xs text-slate-200"
+                        >
+                          <option value="">Use Global</option>
+                          <option value="EASY">EASY</option>
+                          <option value="MEDIUM">MEDIUM</option>
+                          <option value="HARD">HARD</option>
+                          <option value="EXPERT">EXPERT</option>
+                        </select>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                {selectedPack.code === 'TOPIC_PRACTICE' && (
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                      Target Section
+                    </label>
+                    <select
+                      value={customSection}
+                      onChange={(e) => setCustomSection(e.target.value as ExamSection)}
+                      className="input-field"
+                    >
+                      <option value="NUMERICAL">NUMERICAL</option>
+                      <option value="ADVANCED_APTITUDE">ADVANCED_APTITUDE</option>
+                      <option value="VERBAL">VERBAL</option>
+                      <option value="REASONING">REASONING</option>
+                    </select>
+                  </div>
+                )}
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                    Topic Filter (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={topicFilter}
+                    onChange={(e) => setTopicFilter(e.target.value)}
+                    placeholder="e.g. Percentages, Time & Work"
+                    className="input-field"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                    Question Count Override (Optional)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={customQuestionCount}
+                    onChange={(e) => setCustomQuestionCount(e.target.value)}
+                    placeholder="Pack default"
+                    className="input-field"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3 border-t border-borderSubtle pt-4">
+                <button
+                  type="button"
+                  onClick={() => setSelectedPack(null)}
+                  className="btn-secondary"
+                >
+                  Cancel
+                </button>
+                <button type="submit" disabled={generating} className="btn-primary">
+                  <Sparkles className="h-4 w-4" />
+                  {generating ? 'Generating Exam...' : 'Generate Randomized Exam'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
