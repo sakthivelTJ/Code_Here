@@ -26,6 +26,32 @@ html.dark {
     @apply bg-canvas text-ink font-sans transition-colors duration-200;
   }
 
+  html.dark body {
+    background-color: #141719;
+    background-image:
+      linear-gradient(rgba(16, 19, 21, 0.36), rgba(16, 19, 21, 0.52)),
+      url('/images/site-bg.jpg');
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+    background-repeat: no-repeat;
+  }
+
+  html.light body {
+    background-color: #f5f7f5;
+    background-image:
+      linear-gradient(rgba(245, 247, 245, 0.88), rgba(245, 247, 245, 0.92)),
+      url('/images/site-bg.jpg');
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+    background-repeat: no-repeat;
+  }
+
+  .min-h-screen.bg-canvas {
+    background-color: transparent;
+  }
+
   html.dark select option {
     background-color: #222629;
     color: #f5f7f8;
@@ -39,8 +65,8 @@ html.dark {
 
 @layer components {
   .card-panel {
-    @apply rounded-xl border border-borderSubtle bg-surface/95 backdrop-blur-sm transition-colors duration-200;
-    box-shadow: 0 10px 28px -12px rgba(2, 8, 16, 0.35);
+    @apply rounded-xl border border-borderSubtle bg-surface/85 backdrop-blur-md transition-colors duration-200;
+    box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.55);
   }
 
   html.light .card-panel {
