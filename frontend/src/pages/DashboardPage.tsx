@@ -5,11 +5,12 @@ import {
   ArrowRight,
   Award,
   BarChart3,
-  CheckCircle2,
   ClipboardList,
+  Clock,
   Code2,
   Compass,
-  Save,
+  Play,
+  ShieldCheck,
   Sparkles,
   Target,
   TrendingUp,
@@ -17,24 +18,12 @@ import {
 import { Navbar } from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
 import { analyticsService } from '../services/analyticsService';
-import { extractApiError } from '../services/apiClient';
 import { AnalyticsDashboard } from '../types/analytics';
 
 export const DashboardPage: React.FC = () => {
-  const { user, updateProfile } = useAuth();
+  const { user } = useAuth();
   const [analytics, setAnalytics] = useState<AnalyticsDashboard | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(true);
-
-  const [fullName, setFullName] = useState(user?.fullName || '');
-  const [targetRole, setTargetRole] = useState(user?.targetRole || 'TCS NQT Candidate');
-  const [college, setCollege] = useState(user?.college || '');
-  const [graduationYear, setGraduationYear] = useState(
-    user?.graduationYear ? String(user.graduationYear) : ''
-  );
-  const [preferredLanguage, setPreferredLanguage] = useState(user?.preferredLanguage || 'JAVA_21');
-
-  const [saving, setSaving] = useState(false);
-  const [saveFeedback, setSaveFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
     analyticsService
@@ -43,26 +32,6 @@ export const DashboardPage: React.FC = () => {
       .catch(() => setAnalytics(null))
       .finally(() => setAnalyticsLoading(false));
   }, []);
-
-  const handleProfileSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    setSaveFeedback(null);
-    try {
-      await updateProfile({
-        fullName: fullName.trim(),
-        targetRole: targetRole.trim(),
-        college: college.trim(),
-        graduationYear: graduationYear ? Number(graduationYear) : undefined,
-        preferredLanguage,
-      });
-      setSaveFeedback({ type: 'ok', text: 'Profile updated and saved.' });
-    } catch (err) {
-      setSaveFeedback({ type: 'err', text: extractApiError(err).message });
-    } finally {
-      setSaving(false);
-    }
-  };
 
   return (
     <div className="min-h-screen bg-canvas">
@@ -153,101 +122,79 @@ export const DashboardPage: React.FC = () => {
 
         {/* Main Content Grid */}
         <section className="mt-8 grid gap-6 lg:grid-cols-3">
-          <div className="card-panel p-6 lg:col-span-2">
-            <div className="mb-5 flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-semibold text-white">Candidate Profile</h2>
-                <p className="text-xs text-slate-400">
-                  Keep your target track and preferred coding language up to date.
-                </p>
+          {/* Start Exam Launch Panel (replaces Candidate Profile) */}
+          <div className="card-panel flex flex-col justify-between border-indigo-500/30 bg-gradient-to-br from-indigo-950/35 via-surface to-cyan-950/20 p-6 lg:col-span-2">
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-indigo-500/30 bg-indigo-500/15 px-2.5 py-1 font-mono text-[11px] font-semibold text-indigo-300">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  PROCTORED · RANDOMIZED ENGINE
+                </span>
+                <span className="font-mono text-xs text-slate-400">
+                  Track: {user?.targetRole || 'TCS NQT Candidate'} · {user?.preferredLanguage || 'JAVA_21'}
+                </span>
+              </div>
+
+              <h2 className="mt-5 text-2xl font-bold text-white sm:text-3xl">
+                Ready for your next TCS NQT Mock?
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-300">
+                Launch a freshly randomized examination with server-authoritative timers, compulsory
+                fullscreen integrity, shuffled answer options, and post-exam coding &amp; analytics
+                feedback.
+              </p>
+
+              <div className="mt-6 grid gap-3 sm:grid-cols-3">
+                <div className="rounded-xl border border-borderSubtle bg-canvas/75 p-4">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-indigo-300">
+                    <Clock className="h-4 w-4" />
+                    Full Mock Simulation
+                  </div>
+                  <p className="mt-1.5 text-xs text-slate-400">
+                    Foundation + Advanced + Coding sections in realistic timed mode.
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-borderSubtle bg-canvas/75 p-4">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300">
+                    <Target className="h-4 w-4" />
+                    Custom Difficulty Mix
+                  </div>
+                  <p className="mt-1.5 text-xs text-slate-400">
+                    Filter Easy, Medium, Hard, Expert, or customize percentages.
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-borderSubtle bg-canvas/75 p-4">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-cyan-300">
+                    <Code2 className="h-4 w-4" />
+                    Live Coding Sandbox
+                  </div>
+                  <p className="mt-1.5 text-xs text-slate-400">
+                    Java, Python &amp; C++ evaluated against hidden test cases.
+                  </p>
+                </div>
               </div>
             </div>
 
-            {saveFeedback && (
-              <div
-                className={`mb-4 flex items-center gap-2 rounded-lg border p-3 text-xs ${
-                  saveFeedback.type === 'ok'
-                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
-                    : 'border-rose-500/40 bg-rose-500/10 text-rose-200'
-                }`}
+            <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-borderSubtle pt-5">
+              <Link
+                to="/exams"
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-cyan-500 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-500/25 transition hover:from-indigo-500 hover:to-cyan-400"
               >
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                <span>{saveFeedback.text}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleProfileSave} className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-300">Full Name</label>
-                <input
-                  type="text"
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  className="input-field"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-300">Target Track</label>
-                <input
-                  type="text"
-                  value={targetRole}
-                  onChange={(e) => setTargetRole(e.target.value)}
-                  className="input-field"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                  College / University
-                </label>
-                <input
-                  type="text"
-                  value={college}
-                  onChange={(e) => setCollege(e.target.value)}
-                  placeholder="Enter your college"
-                  className="input-field"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                  Graduation Year
-                </label>
-                <input
-                  type="number"
-                  min={2000}
-                  max={2035}
-                  value={graduationYear}
-                  onChange={(e) => setGraduationYear(e.target.value)}
-                  className="input-field"
-                />
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                  Preferred Coding Language
-                </label>
-                <select
-                  value={preferredLanguage}
-                  onChange={(e) => setPreferredLanguage(e.target.value)}
-                  className="input-field"
-                >
-                  <option value="JAVA_21">Java 21</option>
-                  <option value="JAVA_17">Java 17</option>
-                  <option value="PYTHON_3">Python 3</option>
-                  <option value="CPP">C++</option>
-                </select>
-              </div>
-
-              <div className="sm:col-span-2">
-                <button type="submit" disabled={saving} className="btn-primary">
-                  <Save className="h-4 w-4" />
-                  {saving ? 'Saving...' : 'Save Profile'}
-                </button>
-              </div>
-            </form>
+                <Play className="h-4 w-4" />
+                Start Exam
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link to="/coding" className="btn-secondary px-4 py-3 text-xs">
+                <Code2 className="h-4 w-4" />
+                Practice Coding Problems
+              </Link>
+              <Link to="/ai-studio" className="btn-secondary px-4 py-3 text-xs">
+                <Sparkles className="h-4 w-4" />
+                AI Pattern Studio
+              </Link>
+            </div>
           </div>
 
           {/* Performance Snapshot Card (replaces Roadmap Progress) */}
