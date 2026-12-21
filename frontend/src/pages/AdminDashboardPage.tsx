@@ -197,7 +197,7 @@ export const AdminDashboardPage: React.FC = () => {
                 <p className="mt-1 text-xs text-slate-400">{dashboard.acceptedCodingSubmissions} accepted</p>
               </div>
               <div className="card-panel p-5">
-                <span className="text-xs text-slate-400">Gemini API Usage</span>
+                <span className="text-xs text-slate-400">AI API Usage</span>
                 <p className="mt-2 text-2xl font-bold text-amber-300">
                   {dashboard.geminiRequestsToday} / {dashboard.dailyGeminiLimit}
                 </p>
@@ -330,7 +330,7 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="mb-1 block text-slate-300">Daily Gemini API Request Limit</label>
+              <label className="mb-1 block text-slate-300">Daily AI API Request Limit</label>
               <input
                 type="number"
                 min={0}
@@ -357,11 +357,11 @@ export const AdminDashboardPage: React.FC = () => {
 
             <div className="rounded-lg border border-borderSubtle bg-canvas p-3 text-slate-400">
               <p>
-                Environment Keys Status: Gemini ={' '}
+                Environment Keys Status: OpenAI ={' '}
                 <strong className="text-slate-200">
                   {settings.geminiConfigured ? 'Configured' : 'Disabled / Not Set'}
                 </strong>{' '}
-                · Judge0 ={' '}
+                · Sandbox ={' '}
                 <strong className="text-slate-200">
                   {settings.judge0Configured ? 'Configured' : 'Disabled / Not Set'}
                 </strong>

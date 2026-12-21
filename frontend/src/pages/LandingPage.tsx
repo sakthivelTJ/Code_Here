@@ -127,9 +127,9 @@ export const LandingPage: React.FC = () => {
             <div className="flex items-center gap-3 rounded-lg border border-borderSubtle bg-canvas/70 px-4 py-3">
               <BrainCircuit className="h-4 w-4 text-indigo-400" />
               <div>
-                <p className="text-[11px] uppercase tracking-wider text-slate-400">Gemini AI Slot</p>
+                <p className="text-[11px] uppercase tracking-wider text-slate-400">OpenAI Engine</p>
                 <p className="text-xs font-semibold text-slate-200">
-                  {health?.integrations.gemini.enabled ? 'Enabled' : 'Placeholder Ready (Later Phase)'}
+                  {health?.integrations.openai?.enabled ? 'Active' : 'Ready (Configure Key)'}
                 </p>
               </div>
             </div>
@@ -137,9 +137,11 @@ export const LandingPage: React.FC = () => {
             <div className="flex items-center gap-3 rounded-lg border border-borderSubtle bg-canvas/70 px-4 py-3">
               <Code2 className="h-4 w-4 text-emerald-400" />
               <div>
-                <p className="text-[11px] uppercase tracking-wider text-slate-400">Judge0 Sandbox Slot</p>
+                <p className="text-[11px] uppercase tracking-wider text-slate-400">Coding Sandbox</p>
                 <p className="text-xs font-semibold text-slate-200">
-                  {health?.integrations.judge0.enabled ? 'Enabled' : 'Placeholder Ready (Later Phase)'}
+                  {health?.integrations.onlineCompiler?.enabled || health?.integrations.judge0.enabled
+                    ? 'Active'
+                    : 'Ready (Configure Key)'}
                 </p>
               </div>
             </div>

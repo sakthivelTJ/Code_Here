@@ -126,7 +126,7 @@ public class AppProperties {
     }
 
     public static class Ai {
-        private String provider = "auto";
+        private String provider = "openai";
         private Gemini gemini = new Gemini();
         private OpenAi openai = new OpenAi();
 

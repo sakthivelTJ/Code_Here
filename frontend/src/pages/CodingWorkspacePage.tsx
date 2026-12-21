@@ -273,11 +273,11 @@ export const CodingWorkspacePage: React.FC = () => {
               <Layers className="h-4 w-4 text-indigo-400" />
               <div>
                 <h2 className="text-sm font-bold text-white">
-                  DSA Topics — Generate Random Problem with Gemini AI
+                  DSA Topics — Generate Random Problem with OpenAI
                 </h2>
                 <p className="text-[11px] text-slate-400">
-                  Click any DSA topic below, select a difficulty level, and Gemini AI will generate
-                  a fresh coding challenge.
+                  Click any DSA topic below, select a difficulty level, and OpenAI will generate a
+                  fresh coding challenge.
                 </p>
               </div>
             </div>
@@ -658,7 +658,7 @@ export const CodingWorkspacePage: React.FC = () => {
             <div className="mb-4 flex items-center justify-between border-b border-borderSubtle pb-3">
               <div>
                 <p className="font-mono text-[11px] uppercase tracking-wider text-indigo-400">
-                  Gemini AI Coding Generator
+                  OpenAI Coding Generator
                 </p>
                 <h2 className="text-lg font-bold text-white">
                   Topic: {selectedTopicForAi}
@@ -725,7 +725,7 @@ export const CodingWorkspacePage: React.FC = () => {
                 className="btn-primary text-xs"
               >
                 <Sparkles className="h-4 w-4" />
-                {generatingAi ? 'Generating with Gemini...' : 'Generate Question'}
+                {generatingAi ? 'Generating with OpenAI...' : 'Generate Question'}
               </button>
             </div>
           </div>

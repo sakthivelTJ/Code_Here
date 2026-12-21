@@ -56,6 +56,8 @@ export interface HealthStatus {
   timestamp: string;
   integrations: {
     gemini: { enabled: boolean; configured: boolean; phase: string };
+    openai?: { enabled: boolean; configured: boolean };
     judge0: { enabled: boolean; configured: boolean; phase: string };
+    onlineCompiler?: { enabled: boolean; configured: boolean };
   };
 }

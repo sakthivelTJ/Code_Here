@@ -278,7 +278,7 @@ public class AiGenerationService {
                 .toList();
 
         return new GenerationStatusResponse(
-                appProperties.getAi().getGemini().isEnabled(),
+                aiProviderClient.isAvailable(),
                 aiProviderClient.isAvailable(),
                 aiProviderClient.providerName(),
                 bgEnabled,
