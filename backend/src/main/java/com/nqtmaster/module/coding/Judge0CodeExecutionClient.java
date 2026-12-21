@@ -12,7 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 @Component
-public class Judge0CodeExecutionClient implements CodeExecutionClient {
+public class Judge0CodeExecutionClient {
 
     private static final Logger log = LoggerFactory.getLogger(Judge0CodeExecutionClient.class);
 
@@ -24,16 +24,14 @@ public class Judge0CodeExecutionClient implements CodeExecutionClient {
         this.restClientBuilder = restClientBuilder;
     }
 
-    @Override
     public boolean isSandboxReady() {
         var cfg = appProperties.getCoding().getJudge0();
         return cfg.isEnabled() && cfg.getApiUrl() != null && !cfg.getApiUrl().isBlank();
     }
 
-    @Override
-    public ExecutionResult execute(ExecutionRequest request) {
+    public CodeExecutionClient.ExecutionResult execute(CodeExecutionClient.ExecutionRequest request) {
         if (!isSandboxReady()) {
-            return new ExecutionResult(
+            return new CodeExecutionClient.ExecutionResult(
                     false,
                     CodingVerdict.SANDBOX_UNAVAILABLE,
                     false,
@@ -83,15 +81,15 @@ public class Judge0CodeExecutionClient implements CodeExecutionClient {
 
             // Judge0 Status IDs: 3 = Accepted, 4 = Wrong Answer, 5 = Time Limit Exceeded, 6 = Compilation Error
             if (statusId == 6) {
-                return new ExecutionResult(true, CodingVerdict.COMPILATION_ERROR, false, "Compilation Error",
+                return new CodeExecutionClient.ExecutionResult(true, CodingVerdict.COMPILATION_ERROR, false, "Compilation Error",
                         stdout, stderr, compileOut, timeMs, memKb);
             }
             if (statusId == 5) {
-                return new ExecutionResult(true, CodingVerdict.TIME_LIMIT_EXCEEDED, false, "Time Limit Exceeded",
+                return new CodeExecutionClient.ExecutionResult(true, CodingVerdict.TIME_LIMIT_EXCEEDED, false, "Time Limit Exceeded",
                         stdout, stderr, compileOut, timeMs, memKb);
             }
             if (statusId >= 7 && statusId <= 12) {
-                return new ExecutionResult(true, CodingVerdict.RUNTIME_ERROR, false, statusDesc,
+                return new CodeExecutionClient.ExecutionResult(true, CodingVerdict.RUNTIME_ERROR, false, statusDesc,
                         stdout, stderr, compileOut, timeMs, memKb);
             }
 
@@ -100,15 +98,15 @@ public class Judge0CodeExecutionClient implements CodeExecutionClient {
             CodingVerdict verdict = passed ? CodingVerdict.ACCEPTED : CodingVerdict.WRONG_ANSWER;
             String label = passed ? "Accepted" : "Wrong Answer";
 
-            return new ExecutionResult(true, verdict, passed, label, stdout, stderr, compileOut, timeMs, memKb);
+            return new CodeExecutionClient.ExecutionResult(true, verdict, passed, label, stdout, stderr, compileOut, timeMs, memKb);
         } catch (Exception ex) {
             log.warn("Judge0 execution request failed: {}", ex.getMessage());
             return unavailable("Unable to reach Judge0 sandbox at " + cfg.getApiUrl() + ": " + ex.getMessage());
         }
     }
 
-    private static ExecutionResult unavailable(String reason) {
-        return new ExecutionResult(
+    private static CodeExecutionClient.ExecutionResult unavailable(String reason) {
+        return new CodeExecutionClient.ExecutionResult(
                 false,
                 CodingVerdict.SANDBOX_UNAVAILABLE,
                 false,

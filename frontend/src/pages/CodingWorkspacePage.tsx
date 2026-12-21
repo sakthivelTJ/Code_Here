@@ -160,8 +160,8 @@ export const CodingWorkspacePage: React.FC = () => {
           >
             <Cpu className="h-3.5 w-3.5" />
             {sandboxReady
-              ? 'Judge0 Sandbox Ready'
-              : 'Judge0 Sandbox Disabled (Enable JUDGE0_ENABLED=true)'}
+              ? 'Coding Sandbox Ready'
+              : 'Coding Sandbox Offline'}
           </span>
         </div>
 

@@ -56,7 +56,12 @@ app:
       api-key: ${GEMINI_API_KEY:}
       model: ${GEMINI_MODEL:gemini-2.0-flash}
   coding:
+    provider: ${CODING_PROVIDER:auto}
     judge0:
       enabled: ${JUDGE0_ENABLED:false}
       api-url: ${JUDGE0_API_URL:http://localhost:2358}
       api-key: ${JUDGE0_API_KEY:}
+    online-compiler:
+      enabled: ${ONLINECOMPILER_ENABLED:false}
+      api-url: ${ONLINECOMPILER_API_URL:https://api.onlinecompiler.io/api/run-code-sync/}
+      api-key: ${ONLINECOMPILER_API_KEY:}

@@ -37,7 +37,11 @@ public class HealthController {
         integrations.put("judge0", Map.of(
                 "enabled", appProperties.getCoding().getJudge0().isEnabled(),
                 "configured", !isBlank(appProperties.getCoding().getJudge0().getApiUrl()),
-                "phase", "Pending later phase"
+                "phase", "Configured via environment"
+        ));
+        integrations.put("onlineCompiler", Map.of(
+                "enabled", appProperties.getCoding().getOnlineCompiler().isEnabled(),
+                "configured", !isBlank(appProperties.getCoding().getOnlineCompiler().getApiKey())
         ));
 
         Map<String, Object> body = new LinkedHashMap<>();

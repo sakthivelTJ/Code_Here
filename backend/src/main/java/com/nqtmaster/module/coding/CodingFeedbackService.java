@@ -24,7 +24,7 @@ public class CodingFeedbackService {
             List<String> failedEdgeTags
     ) {
         if (verdict == CodingVerdict.SANDBOX_UNAVAILABLE) {
-            return "Judge0 code execution sandbox is currently offline or disabled. Enable Docker Judge0 (JUDGE0_ENABLED=true) to evaluate submissions.";
+            return "Coding execution sandbox is currently offline or disabled. Configure OnlineCompiler (ONLINECOMPILER_ENABLED=true) or Judge0 (JUDGE0_ENABLED=true) to evaluate submissions.";
         }
         if (verdict == CodingVerdict.COMPILATION_ERROR) {
             return "Compilation failed. Review syntax, missing imports, or class name (use 'public class Main' for Java).";

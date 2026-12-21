@@ -240,13 +240,17 @@ public class AdminService {
     public SystemSettingsDto getSystemSettings() {
         var gemini = appProperties.getAi().getGemini();
         var judge0 = appProperties.getCoding().getJudge0();
+        var onlineCompiler = appProperties.getCoding().getOnlineCompiler();
+        boolean sandboxReady = (onlineCompiler.isEnabled()
+                && onlineCompiler.getApiKey() != null && !onlineCompiler.getApiKey().isBlank())
+                || (judge0.isEnabled() && judge0.getApiUrl() != null && !judge0.getApiUrl().isBlank());
         return new SystemSettingsDto(
                 getIntSetting("min_questions_per_section_difficulty", 10),
                 getIntSetting("daily_gemini_request_limit", 100),
                 "true".equalsIgnoreCase(getSettingValue("background_generation_enabled", "false")),
                 getIntSetting("gemini_requests_today", 0),
                 gemini.isEnabled() && gemini.getApiKey() != null && !gemini.getApiKey().isBlank(),
-                judge0.isEnabled() && judge0.getApiUrl() != null && !judge0.getApiUrl().isBlank()
+                sandboxReady
         );
     }
 

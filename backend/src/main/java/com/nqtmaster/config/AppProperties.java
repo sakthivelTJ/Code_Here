@@ -168,7 +168,17 @@ public class AppProperties {
     }
 
     public static class Coding {
+        private String provider = "auto";
         private Judge0 judge0 = new Judge0();
+        private OnlineCompiler onlineCompiler = new OnlineCompiler();
+
+        public String getProvider() {
+            return provider;
+        }
+
+        public void setProvider(String provider) {
+            this.provider = provider;
+        }
 
         public Judge0 getJudge0() {
             return judge0;
@@ -178,9 +188,47 @@ public class AppProperties {
             this.judge0 = judge0;
         }
 
+        public OnlineCompiler getOnlineCompiler() {
+            return onlineCompiler;
+        }
+
+        public void setOnlineCompiler(OnlineCompiler onlineCompiler) {
+            this.onlineCompiler = onlineCompiler;
+        }
+
         public static class Judge0 {
             private boolean enabled = false;
             private String apiUrl = "http://localhost:2358";
+            private String apiKey = "";
+
+            public boolean isEnabled() {
+                return enabled;
+            }
+
+            public void setEnabled(boolean enabled) {
+                this.enabled = enabled;
+            }
+
+            public String getApiUrl() {
+                return apiUrl;
+            }
+
+            public void setApiUrl(String apiUrl) {
+                this.apiUrl = apiUrl;
+            }
+
+            public String getApiKey() {
+                return apiKey;
+            }
+
+            public void setApiKey(String apiKey) {
+                this.apiKey = apiKey;
+            }
+        }
+
+        public static class OnlineCompiler {
+            private boolean enabled = false;
+            private String apiUrl = "https://api.onlinecompiler.io/api/run-code-sync/";
             private String apiKey = "";
 
             public boolean isEnabled() {
