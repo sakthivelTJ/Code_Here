@@ -6,6 +6,7 @@ import com.nqtmaster.module.ai.AiProviderClient;
 import com.nqtmaster.module.ai.GeminiApiClient;
 import com.nqtmaster.module.question.DifficultyLevel;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
@@ -13,6 +14,7 @@ import org.springframework.web.client.RestClient;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withResourceNotFound;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 class GeminiApiClientUnitTest {
@@ -70,6 +72,62 @@ class GeminiApiClientUnitTest {
 
         assertThat(problem.title()).isEqualTo("Max Sum Subarray");
         assertThat(client.providerName()).contains("gemini-3.8-flash");
+        server.verify();
+    }
+
+    @Test
+    void failsOverToFallbackModelWhenPrimaryModelReturns503() {
+        AppProperties props = new AppProperties();
+        props.getAi().getGemini().setEnabled(true);
+        props.getAi().getGemini().setApiKey("test-gemini-key");
+        props.getAi().getGemini().setModel("gemini-3.8-flash");
+
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+
+        // Primary model overloaded (2 quick attempts return 503)
+        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=test-gemini-key"))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE).body("{\"error\":{\"message\":\"High demand\"}}"));
+        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=test-gemini-key"))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE).body("{\"error\":{\"message\":\"High demand\"}}"));
+
+        // Discover alternate model
+        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models?key=test-gemini-key"))
+                .andRespond(withSuccess(
+                        """
+                        {
+                          "models": [
+                            {"name": "models/gemini-3.8-flash", "supportedGenerationMethods": ["generateContent"]},
+                            {"name": "models/gemini-3.5-flash-lite", "supportedGenerationMethods": ["generateContent"]}
+                          ]
+                        }
+                        """,
+                        MediaType.APPLICATION_JSON
+                ));
+
+        String candidatePayload = """
+                {
+                  "candidates": [
+                    {
+                      "content": {
+                        "parts": [
+                          {
+                            "text": "{\\"title\\":\\"Two Sum Variations\\",\\"subtopic\\":\\"Arrays\\",\\"problemStatement\\":\\"Find pairs\\",\\"inputFormat\\":\\"N\\",\\"outputFormat\\":\\"Int\\",\\"constraintsText\\":\\"1<=N<=1000\\",\\"sampleExplanation\\":\\"Map\\",\\"expectedComplexity\\":\\"O(N)\\",\\"starterCodeJava\\":\\"class Main{}\\",\\"starterCodePython\\":\\"print(1)\\",\\"starterCodeCpp\\":\\"int main(){}\\",\\"referenceSolutionJava\\":\\"class Main{}\\",\\"sampleCases\\":[{\\"inputData\\":\\"1\\",\\"expectedOutput\\":\\"1\\",\\"edgeCaseTag\\":\\"sample\\"}],\\"hiddenCases\\":[{\\"inputData\\":\\"2\\",\\"expectedOutput\\":\\"2\\",\\"edgeCaseTag\\":\\"hidden\\"}]}"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+                """;
+        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=test-gemini-key"))
+                .andRespond(withSuccess(candidatePayload, MediaType.APPLICATION_JSON));
+
+        GeminiApiClient client = new GeminiApiClient(props, new ObjectMapper(), builder);
+        AiProviderClient.GeneratedCodingProblem problem =
+                client.generateCodingProblem("Arrays", DifficultyLevel.EASY);
+
+        assertThat(problem.title()).isEqualTo("Two Sum Variations");
         server.verify();
     }
 }

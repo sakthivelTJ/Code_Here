@@ -186,31 +186,34 @@ public class GeminiApiClient implements AiProviderClient {
         );
 
         try {
-            return invokeModelWithRetry(initialModel, apiKey, body);
-        } catch (ModelNotFoundException notFoundEx) {
-            log.warn("Gemini model '{}' returned 404; discovering available generateContent models.", initialModel);
-            resolvedModel.compareAndSet(initialModel, null);
+            return invokeModelWithRetry(initialModel, apiKey, body, 2);
+        } catch (ModelFailoverException firstFail) {
+            log.warn("Gemini model '{}' failed ({}); trying alternative models.", initialModel, firstFail.statusCode);
+            if (firstFail.statusCode == 404) {
+                resolvedModel.compareAndSet(initialModel, null);
+            }
 
             List<String> candidates = discoverCandidateModels(apiKey, initialModel);
-            ModelNotFoundException last404 = notFoundEx;
+            ModelFailoverException lastFail = firstFail;
             for (String candidate : candidates) {
                 try {
-                    String text = invokeModelWithRetry(candidate, apiKey, body);
-                    resolvedModel.set(candidate);
-                    log.info("Resolved active Gemini model: {}", candidate);
+                    String text = invokeModelWithRetry(candidate, apiKey, body, 1);
+                    if (firstFail.statusCode == 404) {
+                        resolvedModel.set(candidate);
+                    }
+                    log.info("Gemini failover succeeded with model: {}", candidate);
                     return text;
-                } catch (ModelNotFoundException next404) {
-                    last404 = next404;
+                } catch (ModelFailoverException nextFail) {
+                    lastFail = nextFail;
                 }
             }
-            throw new IllegalStateException(last404.getMessage(), last404);
+            throw new IllegalStateException(lastFail.getMessage(), lastFail);
         }
     }
 
-    private String invokeModelWithRetry(String modelId, String apiKey, Map<String, Object> body) {
+    private String invokeModelWithRetry(String modelId, String apiKey, Map<String, Object> body, int maxAttempts) {
         String uri = "/v1beta/models/" + modelId + ":generateContent?key=" + apiKey;
-        int maxAttempts = 3;
-        long backoffMs = 800L;
+        long backoffMs = 500L;
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             try {
                 JsonNode response = restClient.post()
@@ -231,19 +234,26 @@ public class GeminiApiClient implements AiProviderClient {
                 int code = ex.getStatusCode().value();
                 String detail = extractGeminiErrorMessage(ex.getResponseBodyAsString());
                 if (code == 404) {
-                    throw new ModelNotFoundException(
+                    throw new ModelFailoverException(
+                            404,
                             "Gemini HTTP error 404 for model '" + modelId + "'" + (detail != null ? ": " + detail : "")
                     );
                 }
-                if ((code == 429 || code >= 500) && attempt < maxAttempts) {
-                    sleepQuietly(backoffMs);
-                    backoffMs *= 2;
-                    continue;
+                if (code == 429 || code >= 500) {
+                    if (attempt < maxAttempts) {
+                        sleepQuietly(backoffMs);
+                        backoffMs *= 2;
+                        continue;
+                    }
+                    throw new ModelFailoverException(
+                            code,
+                            "Gemini HTTP error " + code + (detail != null ? ": " + detail : "")
+                    );
                 }
                 throw new IllegalStateException(
                         "Gemini HTTP error " + code + (detail != null ? ": " + detail : "")
                 );
-            } catch (ModelNotFoundException ex) {
+            } catch (ModelFailoverException ex) {
                 throw ex;
             } catch (Exception ex) {
                 if (attempt < maxAttempts) {
@@ -343,9 +353,12 @@ public class GeminiApiClient implements AiProviderClient {
         }
     }
 
-    private static final class ModelNotFoundException extends RuntimeException {
-        ModelNotFoundException(String message) {
+    private static final class ModelFailoverException extends RuntimeException {
+        final int statusCode;
+
+        ModelFailoverException(int statusCode, String message) {
             super(message);
+            this.statusCode = statusCode;
         }
     }
 
