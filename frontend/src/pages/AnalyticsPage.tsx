@@ -195,23 +195,23 @@ export const AnalyticsPage: React.FC = () => {
                       <AreaChart data={dashboard.performanceTrend}>
                         <CartesianGrid
                           strokeDasharray="3 3"
-                          stroke={isDark ? '#474B4F' : '#cdd3cf'}
+                          stroke={isDark ? '#3e688e' : '#c4cdd6'}
                         />
                         <XAxis
                           dataKey="label"
-                          stroke={isDark ? '#a6aaad' : '#6B6E70'}
+                          stroke={isDark ? '#F5F0E1' : '#1E3D59'}
                           fontSize={11}
                         />
                         <YAxis
                           domain={[0, 100]}
-                          stroke={isDark ? '#a6aaad' : '#6B6E70'}
+                          stroke={isDark ? '#F5F0E1' : '#1E3D59'}
                           fontSize={11}
                         />
                         <Tooltip
                           contentStyle={{
-                            backgroundColor: isDark ? '#222629' : '#ffffff',
-                            borderColor: isDark ? '#474B4F' : '#cdd3cf',
-                            color: isDark ? '#f5f7f8' : '#222629',
+                            backgroundColor: isDark ? '#1E3D59' : '#fffdf8',
+                            borderColor: isDark ? '#3e688e' : '#c4cdd6',
+                            color: isDark ? '#F5F0E1' : '#1E3D59',
                             fontSize: '12px',
                           }}
                         />
@@ -219,17 +219,17 @@ export const AnalyticsPage: React.FC = () => {
                           type="monotone"
                           dataKey="scorePct"
                           name="Score %"
-                          stroke="#268826"
-                          fill="#005500"
-                          fillOpacity={0.35}
+                          stroke="#FF6E40"
+                          fill="#FF6E40"
+                          fillOpacity={0.28}
                         />
                         <Area
                           type="monotone"
                           dataKey="accuracyPct"
                           name="Accuracy %"
-                          stroke="#58b058"
-                          fill="#268826"
-                          fillOpacity={0.22}
+                          stroke="#FFC13B"
+                          fill="#FFC13B"
+                          fillOpacity={0.2}
                         />
                       </AreaChart>
                     </ResponsiveContainer>
@@ -246,27 +246,27 @@ export const AnalyticsPage: React.FC = () => {
                     <BarChart data={dashboard.difficultyPerformance}>
                       <CartesianGrid
                         strokeDasharray="3 3"
-                        stroke={isDark ? '#474B4F' : '#cdd3cf'}
+                        stroke={isDark ? '#3e688e' : '#c4cdd6'}
                       />
                       <XAxis
                         dataKey="difficulty"
-                        stroke={isDark ? '#a6aaad' : '#6B6E70'}
+                        stroke={isDark ? '#F5F0E1' : '#1E3D59'}
                         fontSize={11}
                       />
                       <YAxis
                         domain={[0, 100]}
-                        stroke={isDark ? '#a6aaad' : '#6B6E70'}
+                        stroke={isDark ? '#F5F0E1' : '#1E3D59'}
                         fontSize={11}
                       />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: isDark ? '#222629' : '#ffffff',
-                          borderColor: isDark ? '#474B4F' : '#cdd3cf',
-                          color: isDark ? '#f5f7f8' : '#222629',
+                          backgroundColor: isDark ? '#1E3D59' : '#fffdf8',
+                          borderColor: isDark ? '#3e688e' : '#c4cdd6',
+                          color: isDark ? '#F5F0E1' : '#1E3D59',
                           fontSize: '12px',
                         }}
                       />
-                      <Bar dataKey="accuracyPct" name="Accuracy %" fill="#006e00" radius={[6, 6, 0, 0]} />
+                      <Bar dataKey="accuracyPct" name="Accuracy %" fill="#FFC13B" radius={[6, 6, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -287,27 +287,27 @@ export const AnalyticsPage: React.FC = () => {
                       <BarChart data={dashboard.sectionPerformance}>
                         <CartesianGrid
                           strokeDasharray="3 3"
-                          stroke={isDark ? '#474B4F' : '#cdd3cf'}
+                          stroke={isDark ? '#3e688e' : '#c4cdd6'}
                         />
                         <XAxis
                           dataKey="section"
-                          stroke={isDark ? '#a6aaad' : '#6B6E70'}
+                          stroke={isDark ? '#F5F0E1' : '#1E3D59'}
                           fontSize={10}
                         />
                         <YAxis
                           domain={[0, 100]}
-                          stroke={isDark ? '#a6aaad' : '#6B6E70'}
+                          stroke={isDark ? '#F5F0E1' : '#1E3D59'}
                           fontSize={11}
                         />
                         <Tooltip
                           contentStyle={{
-                            backgroundColor: isDark ? '#222629' : '#ffffff',
-                            borderColor: isDark ? '#474B4F' : '#cdd3cf',
-                            color: isDark ? '#f5f7f8' : '#222629',
+                            backgroundColor: isDark ? '#1E3D59' : '#fffdf8',
+                            borderColor: isDark ? '#3e688e' : '#c4cdd6',
+                            color: isDark ? '#F5F0E1' : '#1E3D59',
                             fontSize: '12px',
                           }}
                         />
-                        <Bar dataKey="accuracyPct" name="Accuracy %" fill="#005500" radius={[6, 6, 0, 0]} />
+                        <Bar dataKey="accuracyPct" name="Accuracy %" fill="#FF6E40" radius={[6, 6, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
