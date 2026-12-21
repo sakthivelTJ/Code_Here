@@ -75,7 +75,7 @@ public record CodingSubmissionResponse(
                 sub.getMaxMemoryKb(),
                 sub.getCompileOutput(),
                 sub.getFeedbackSummary(),
-                sub.getSubmittedAt(),
+                sub.getSubmittedAt() != null ? sub.getSubmittedAt() : Instant.now(),
                 dtos
         );
     }

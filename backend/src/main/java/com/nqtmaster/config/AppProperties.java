@@ -139,7 +139,7 @@ public class AppProperties {
         public static class Gemini {
             private boolean enabled = false;
             private String apiKey = "";
-            private String model = "gemini-2.0-flash";
+            private String model = "gemini-2.5-flash";
 
             public boolean isEnabled() {
                 return enabled;

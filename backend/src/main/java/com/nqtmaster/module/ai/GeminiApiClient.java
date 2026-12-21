@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nqtmaster.config.AppProperties;
+import com.nqtmaster.module.question.DifficultyLevel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
@@ -13,6 +14,7 @@ import org.springframework.web.client.RestClient;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @Component
 public class GeminiApiClient implements AiProviderClient {
@@ -109,6 +111,51 @@ public class GeminiApiClient implements AiProviderClient {
             return objectMapper.readValue(cleanJsonFence(rawJson), ExplanationDraft.class);
         } catch (Exception ex) {
             throw new IllegalStateException("Failed to parse Gemini explanation JSON: " + ex.getMessage(), ex);
+        }
+    }
+
+    @Override
+    public GeneratedCodingProblem generateCodingProblem(String topic, DifficultyLevel difficulty) {
+        String seedTag = UUID.randomUUID().toString().substring(0, 8);
+        String prompt = """
+                You are an expert placement coding challenge author creating an original DSA programming problem.
+                Random variation seed: %s (create a fresh, non-repetitive scenario).
+                DSA Topic: %s
+                Difficulty Level: %s
+
+                Return ONLY valid JSON with these exact keys:
+                {
+                  "title": "concise problem title (under 100 chars)",
+                  "subtopic": "%s",
+                  "problemStatement": "clear problem statement with example walkthrough",
+                  "inputFormat": "exact stdin input format",
+                  "outputFormat": "exact stdout output format",
+                  "constraintsText": "clear input size and value constraints",
+                  "sampleExplanation": "brief explanation of sample #1",
+                  "expectedComplexity": "e.g. O(N log N) time, O(1) space",
+                  "starterCodeJava": "valid Java 21 template using public class Main with Scanner reading stdin",
+                  "starterCodePython": "valid Python 3 template reading from input()/sys.stdin",
+                  "starterCodeCpp": "valid C++20 template using #include <iostream> and int main()",
+                  "referenceSolutionJava": "complete working Java solution using public class Main",
+                  "sampleCases": [
+                    {"inputData": "stdin text", "expectedOutput": "exact stdout text", "edgeCaseTag": "sample"}
+                  ],
+                  "hiddenCases": [
+                    {"inputData": "stdin text", "expectedOutput": "exact stdout text", "edgeCaseTag": "boundary_or_large"}
+                  ]
+                }
+
+                Rules:
+                - Include 2 sampleCases and 3 hiddenCases.
+                - Ensure every expectedOutput matches the exact stdout for its inputData.
+                - Use standard stdin/stdout only (no file I/O).
+                """.formatted(seedTag, topic, difficulty.name(), topic);
+
+        String rawJson = callGeminiWithRetry(prompt);
+        try {
+            return objectMapper.readValue(cleanJsonFence(rawJson), GeneratedCodingProblem.class);
+        } catch (Exception ex) {
+            throw new IllegalStateException("Failed to parse Gemini coding problem JSON: " + ex.getMessage(), ex);
         }
     }
 

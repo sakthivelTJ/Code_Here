@@ -1,5 +1,6 @@
 import { apiClient } from './apiClient';
 import { CodingLanguage, CodingProblem, CodingSubmission } from '../types/coding';
+import { DifficultyLevel } from '../types/question';
 
 export const codingService = {
   async getSandboxStatus(): Promise<{ sandboxReady: boolean }> {
@@ -41,6 +42,14 @@ export const codingService = {
     const { data } = await apiClient.get<CodingSubmission[]>(
       `/coding/problems/${problemId}/submissions`
     );
+    return data;
+  },
+
+  async generateProblem(payload: {
+    topic: string;
+    difficulty: DifficultyLevel;
+  }): Promise<CodingProblem> {
+    const { data } = await apiClient.post<CodingProblem>('/coding/generate', payload);
     return data;
   },
 };

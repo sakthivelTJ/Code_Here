@@ -86,7 +86,10 @@ public class CodingService {
     @Transactional(readOnly = true)
     public List<CodingSubmissionResponse> listSubmissionsForProblem(Long problemId, String email) {
         User user = findUser(email);
-        return submissionRepository.findByUserIdAndCodingProblemIdOrderBySubmittedAtDesc(user.getId(), problemId)
+        return submissionRepository
+                .findByUserIdAndCodingProblemIdAndSubmissionModeOrderBySubmittedAtDesc(
+                        user.getId(), problemId, SubmissionMode.SUBMIT
+                )
                 .stream()
                 .map(sub -> CodingSubmissionResponse.from(sub, List.of()))
                 .toList();
@@ -231,12 +234,15 @@ public class CodingService {
         submission.setMaxMemoryKb(maxMemory);
         submission.setCompileOutput(compileOut);
         submission.setFeedbackSummary(feedback);
-        submission.getTestResults().addAll(resultEntities);
 
-        CodingSubmission saved = submissionRepository.save(submission);
-        if (mode == SubmissionMode.SUBMIT) {
-            adaptiveDifficultyService.recordCodingOutcome(user, finalVerdict, passedCount, casesToRun.size());
+        // Run Code evaluates sample cases transiently and must NOT be saved into Submission History
+        if (mode == SubmissionMode.RUN) {
+            return CodingSubmissionResponse.from(submission, resultEntities);
         }
+
+        submission.getTestResults().addAll(resultEntities);
+        CodingSubmission saved = submissionRepository.save(submission);
+        adaptiveDifficultyService.recordCodingOutcome(user, finalVerdict, passedCount, casesToRun.size());
         return CodingSubmissionResponse.from(saved, saved.getTestResults());
     }
 

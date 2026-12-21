@@ -2,8 +2,10 @@ package com.nqtmaster.module.coding;
 
 import com.nqtmaster.module.coding.dto.CodingProblemResponse;
 import com.nqtmaster.module.coding.dto.CodingSubmissionResponse;
+import com.nqtmaster.module.coding.dto.GenerateCodingProblemRequest;
 import com.nqtmaster.module.coding.dto.RunOrSubmitCodeRequest;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -16,9 +18,11 @@ import java.util.Map;
 public class CodingController {
 
     private final CodingService codingService;
+    private final CodingGenerationService codingGenerationService;
 
-    public CodingController(CodingService codingService) {
+    public CodingController(CodingService codingService, CodingGenerationService codingGenerationService) {
         this.codingService = codingService;
+        this.codingGenerationService = codingGenerationService;
     }
 
     @GetMapping("/status")
@@ -36,6 +40,15 @@ public class CodingController {
     @GetMapping("/problems/{problemId}")
     public ResponseEntity<CodingProblemResponse> getProblem(@PathVariable Long problemId) {
         return ResponseEntity.ok(codingService.getProblem(problemId));
+    }
+
+    @PostMapping("/generate")
+    public ResponseEntity<CodingProblemResponse> generateProblem(
+            @Valid @RequestBody GenerateCodingProblemRequest request,
+            Authentication authentication
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(codingGenerationService.generateForTopicAndDifficulty(request, authentication.getName()));
     }
 
     @PostMapping("/run")

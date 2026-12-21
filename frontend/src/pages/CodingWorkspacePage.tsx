@@ -4,15 +4,19 @@ import Editor from '@monaco-editor/react';
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Code2,
   Cpu,
   History,
+  Layers,
   Lock,
   Play,
   RotateCcw,
   Send,
   Sparkles,
+  X,
   XCircle,
 } from 'lucide-react';
 import { Navbar } from '../components/Navbar';
@@ -20,6 +24,70 @@ import { useTheme } from '../context/ThemeContext';
 import { codingService } from '../services/codingService';
 import { extractApiError } from '../services/apiClient';
 import { CodingLanguage, CodingProblem, CodingSubmission } from '../types/coding';
+import { DifficultyLevel } from '../types/question';
+
+const DSA_TOPICS: Array<{ name: string; tag: string; desc: string }> = [
+  { name: 'Arrays', tag: 'Core', desc: 'Subarrays, rotations, frequency & Kadane' },
+  { name: 'Strings', tag: 'Core', desc: 'Anagrams, palindromes & parsing' },
+  { name: 'Binary Search', tag: 'Search', desc: 'Lower/upper bound & search on answer' },
+  { name: 'Prefix Sum', tag: 'Range', desc: 'Range sum queries & difference arrays' },
+  { name: 'Two Pointers', tag: 'Pattern', desc: 'Pair sums, partitioning & sorted scans' },
+  { name: 'Sliding Window', tag: 'Pattern', desc: 'Fixed & variable window optimization' },
+  { name: 'HashMap & HashSet', tag: 'Hashing', desc: 'O(1) lookup, counting & duplicates' },
+  { name: 'Sorting', tag: 'Order', desc: 'Custom comparators, intervals & merge' },
+  { name: 'Recursion', tag: 'Logic', desc: 'Divide & conquer and recursive trees' },
+  { name: 'Backtracking', tag: 'Search', desc: 'Subsets, permutations & N-Queens style' },
+  { name: 'Greedy Algorithms', tag: 'Optimal', desc: 'Scheduling, intervals & local choices' },
+  { name: 'Dynamic Programming', tag: 'DP', desc: '1D/2D memoization, knapsack & LIS' },
+  { name: 'Matrices', tag: '2D Grid', desc: 'Spiral traversal, rotation & grid BFS' },
+  { name: 'Stack & Queue', tag: 'Linear', desc: 'Next greater element, monotonic stack' },
+  { name: 'Linked List', tag: 'Pointers', desc: 'Fast/slow cycle detection & reversal' },
+  { name: 'Trees', tag: 'Hierarchy', desc: 'BST, traversals, LCA & tree height' },
+  { name: 'Graphs', tag: 'Network', desc: 'BFS, DFS, shortest path & topological' },
+  { name: 'Number Problems', tag: 'Math', desc: 'Primes, GCD, modular arithmetic & bits' },
+];
+
+const DIFFICULTY_OPTIONS: Array<{
+  level: DifficultyLevel;
+  label: string;
+  hint: string;
+  idleClass: string;
+  activeClass: string;
+  dotClass: string;
+}> = [
+  {
+    level: 'EASY',
+    label: 'Easy',
+    hint: 'Fundamentals & direct implementation',
+    idleClass: 'border-emerald-500/35 bg-emerald-500/10 text-emerald-100 hover:border-emerald-400',
+    activeClass: 'border-emerald-400 bg-emerald-500/25 text-white ring-2 ring-emerald-500/40',
+    dotClass: 'bg-emerald-400',
+  },
+  {
+    level: 'MEDIUM',
+    label: 'Medium',
+    hint: 'Multi-step patterns & hashing',
+    idleClass: 'border-cyan-500/35 bg-cyan-500/10 text-cyan-100 hover:border-cyan-400',
+    activeClass: 'border-cyan-400 bg-cyan-500/25 text-white ring-2 ring-cyan-500/40',
+    dotClass: 'bg-cyan-400',
+  },
+  {
+    level: 'HARD',
+    label: 'Hard',
+    hint: 'Optimized constraints & edge cases',
+    idleClass: 'border-amber-500/35 bg-amber-500/10 text-amber-100 hover:border-amber-400',
+    activeClass: 'border-amber-400 bg-amber-500/25 text-white ring-2 ring-amber-500/40',
+    dotClass: 'bg-amber-400',
+  },
+  {
+    level: 'EXPERT',
+    label: 'Expert',
+    hint: 'Prime-level algorithmic challenges',
+    idleClass: 'border-rose-500/35 bg-rose-500/10 text-rose-100 hover:border-rose-400',
+    activeClass: 'border-rose-400 bg-rose-500/25 text-white ring-2 ring-rose-500/40',
+    dotClass: 'bg-rose-400',
+  },
+];
 
 const LANGUAGES: Array<{ value: CodingLanguage; label: string; monaco: string }> = [
   { value: 'JAVA_21', label: 'Java 21', monaco: 'java' },
@@ -50,6 +118,11 @@ export const CodingWorkspacePage: React.FC = () => {
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [showTopicsPanel, setShowTopicsPanel] = useState(true);
+  const [selectedTopicForAi, setSelectedTopicForAi] = useState<string | null>(null);
+  const [selectedDifficultyForAi, setSelectedDifficultyForAi] = useState<DifficultyLevel>('MEDIUM');
+  const [generatingAi, setGeneratingAi] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
 
   const selectProblem = useCallback((prob: CodingProblem, lang: CodingLanguage) => {
     setSelectedProblem(prob);
@@ -109,12 +182,40 @@ export const CodingWorkspacePage: React.FC = () => {
               sourceCode: code,
             });
       setActiveResult(res);
-      const updatedHistory = await codingService.listProblemSubmissions(selectedProblem.id);
-      setSubmissions(updatedHistory);
+      if (mode === 'submit') {
+        const updatedHistory = await codingService.listProblemSubmissions(selectedProblem.id);
+        setSubmissions(updatedHistory);
+      }
     } catch (err) {
       setError(extractApiError(err).message);
     } finally {
       setRunning(false);
+    }
+  };
+
+  const openTopicModal = (topicName: string) => {
+    setSelectedTopicForAi(topicName);
+    setSelectedDifficultyForAi('MEDIUM');
+    setAiError(null);
+  };
+
+  const handleGenerateTopicProblem = async () => {
+    if (!selectedTopicForAi || generatingAi) return;
+    setGeneratingAi(true);
+    setAiError(null);
+    try {
+      const created = await codingService.generateProblem({
+        topic: selectedTopicForAi,
+        difficulty: selectedDifficultyForAi,
+      });
+      setProblems((prev) => [created, ...prev]);
+      selectProblem(created, language);
+      setLeftTab('statement');
+      setSelectedTopicForAi(null);
+    } catch (err) {
+      setAiError(extractApiError(err).message);
+    } finally {
+      setGeneratingAi(false);
     }
   };
 
@@ -164,6 +265,62 @@ export const CodingWorkspacePage: React.FC = () => {
               : 'Coding Sandbox Offline'}
           </span>
         </div>
+
+        {/* DSA Topics AI Generator Section */}
+        <section className="card-panel mb-5 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Layers className="h-4 w-4 text-indigo-400" />
+              <div>
+                <h2 className="text-sm font-bold text-white">
+                  DSA Topics — Generate Random Problem with Gemini AI
+                </h2>
+                <p className="text-[11px] text-slate-400">
+                  Click any DSA topic below, select a difficulty level, and Gemini AI will generate
+                  a fresh coding challenge.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowTopicsPanel((prev) => !prev)}
+              className="btn-secondary px-3 py-1.5 text-xs"
+            >
+              {showTopicsPanel ? (
+                <>
+                  <ChevronUp className="h-3.5 w-3.5" />
+                  Hide Topics
+                </>
+              ) : (
+                <>
+                  <ChevronDown className="h-3.5 w-3.5" />
+                  Show DSA Topics ({DSA_TOPICS.length})
+                </>
+              )}
+            </button>
+          </div>
+
+          {showTopicsPanel && (
+            <div className="mt-4 grid gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+              {DSA_TOPICS.map((topic) => (
+                <button
+                  key={topic.name}
+                  type="button"
+                  onClick={() => openTopicModal(topic.name)}
+                  className="group rounded-xl border border-borderSubtle bg-canvas/75 p-3 text-left transition hover:border-indigo-400/70 hover:bg-indigo-500/10"
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-semibold text-white group-hover:text-indigo-300">
+                      {topic.name}
+                    </span>
+                    <Sparkles className="h-3 w-3 shrink-0 text-indigo-400 opacity-75 group-hover:opacity-100" />
+                  </div>
+                  <p className="mt-1 line-clamp-2 text-[10px] text-slate-400">{topic.desc}</p>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
 
         {/* Mobile Screen Notice */}
         <div className="mb-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-200 md:hidden">
@@ -360,8 +517,8 @@ export const CodingWorkspacePage: React.FC = () => {
                       onClick={() => void handleRunOrSubmit('run')}
                       className="btn-secondary px-3 py-1.5 text-xs"
                     >
-                      <Play className="h-3.5 w-3.5 text-cyan-400" />
-                      Run Samples
+                      <Play className="h-3.5 w-3.5 text-emerald-400" />
+                      {running ? 'Running...' : 'Run Code'}
                     </button>
                     <button
                       type="button"
@@ -401,8 +558,9 @@ export const CodingWorkspacePage: React.FC = () => {
 
                 {!activeResult ? (
                   <p className="mt-3 text-xs text-slate-400">
-                    Click <strong>Run Samples</strong> to test against public sample cases, or{' '}
-                    <strong>Submit Code</strong> to evaluate against hidden test cases.
+                    Click <strong>Run Code</strong> to test sample cases (does not add to submission
+                    history), or <strong>Submit Code</strong> to evaluate hidden test cases and save
+                    your submission.
                   </p>
                 ) : (
                   <div className="mt-3 space-y-3 text-xs">
@@ -416,6 +574,11 @@ export const CodingWorkspacePage: React.FC = () => {
                         <span className="font-mono text-sm font-bold text-white">
                           {activeResult.verdict}
                         </span>
+                        {activeResult.submissionMode === 'RUN' && (
+                          <span className="rounded border border-borderSubtle bg-elevated px-2 py-0.5 font-mono text-[10px] text-slate-300">
+                            Sample Run · Not Saved
+                          </span>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-4 font-mono text-slate-300">
@@ -481,6 +644,93 @@ export const CodingWorkspacePage: React.FC = () => {
           </div>
         )}
       </main>
+
+      {/* Difficulty Selection Modal for Gemini DSA Problem Generation */}
+      {selectedTopicForAi && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={() => !generatingAi && setSelectedTopicForAi(null)}
+        >
+          <div
+            className="card-panel w-full max-w-lg p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between border-b border-borderSubtle pb-3">
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-wider text-indigo-400">
+                  Gemini AI Coding Generator
+                </p>
+                <h2 className="text-lg font-bold text-white">
+                  Topic: {selectedTopicForAi}
+                </h2>
+              </div>
+              <button
+                type="button"
+                disabled={generatingAi}
+                onClick={() => setSelectedTopicForAi(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-elevated hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <p className="mb-3 text-xs text-slate-300">
+              Choose the difficulty level for your randomized <strong>{selectedTopicForAi}</strong>{' '}
+              coding challenge:
+            </p>
+
+            {aiError && (
+              <div className="mb-4 flex items-start gap-2 rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                <span>{aiError}</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-3">
+              {DIFFICULTY_OPTIONS.map((opt) => {
+                const isSelected = selectedDifficultyForAi === opt.level;
+                return (
+                  <button
+                    key={opt.level}
+                    type="button"
+                    disabled={generatingAi}
+                    onClick={() => setSelectedDifficultyForAi(opt.level)}
+                    className={`rounded-xl border p-3.5 text-left transition ${
+                      isSelected ? opt.activeClass : opt.idleClass
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 text-xs font-bold">
+                      <span className={`h-2.5 w-2.5 rounded-full ${opt.dotClass}`} />
+                      {opt.label}
+                    </div>
+                    <p className="mt-1 text-[11px] text-slate-300/80">{opt.hint}</p>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-6 flex justify-end gap-3 border-t border-borderSubtle pt-4">
+              <button
+                type="button"
+                disabled={generatingAi}
+                onClick={() => setSelectedTopicForAi(null)}
+                className="btn-secondary text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={generatingAi}
+                onClick={() => void handleGenerateTopicProblem()}
+                className="btn-primary text-xs"
+              >
+                <Sparkles className="h-4 w-4" />
+                {generatingAi ? 'Generating with Gemini...' : 'Generate Question'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

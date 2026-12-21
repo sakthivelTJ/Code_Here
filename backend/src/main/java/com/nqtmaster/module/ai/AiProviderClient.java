@@ -44,6 +44,31 @@ public interface AiProviderClient {
     ) {
     }
 
+    record GeneratedCodingCase(
+            String inputData,
+            String expectedOutput,
+            String edgeCaseTag
+    ) {
+    }
+
+    record GeneratedCodingProblem(
+            String title,
+            String subtopic,
+            String problemStatement,
+            String inputFormat,
+            String outputFormat,
+            String constraintsText,
+            String sampleExplanation,
+            String expectedComplexity,
+            String starterCodeJava,
+            String starterCodePython,
+            String starterCodeCpp,
+            String referenceSolutionJava,
+            List<GeneratedCodingCase> sampleCases,
+            List<GeneratedCodingCase> hiddenCases
+    ) {
+    }
+
     boolean isAvailable();
 
     String providerName();
@@ -53,4 +78,6 @@ public interface AiProviderClient {
     IndependentSolution solveIndependently(String questionText, List<String> options);
 
     ExplanationDraft generateStructuredExplanation(String questionText, List<String> options, String correctOptionText);
+
+    GeneratedCodingProblem generateCodingProblem(String topic, DifficultyLevel difficulty);
 }

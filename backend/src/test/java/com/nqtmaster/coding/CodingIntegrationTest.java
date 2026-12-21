@@ -2,10 +2,12 @@ package com.nqtmaster.coding;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.nqtmaster.module.ai.AiProviderClient;
 import com.nqtmaster.module.coding.CodeExecutionClient;
 import com.nqtmaster.module.coding.CodingLanguage;
 import com.nqtmaster.module.coding.CodingVerdict;
 import com.nqtmaster.module.coding.dto.RunOrSubmitCodeRequest;
+import com.nqtmaster.module.question.DifficultyLevel;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -38,6 +40,9 @@ class CodingIntegrationTest {
 
     @MockitoBean
     private CodeExecutionClient codeExecutionClient;
+
+    @MockitoBean
+    private AiProviderClient aiProviderClient;
 
     private String registerAndGetToken(String email) throws Exception {
         String regJson = String.format(
@@ -159,5 +164,55 @@ class CodingIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.verdict").value("ACCEPTED"))
                 .andExpect(jsonPath("$.scoreAwarded").value(25.0));
+
+        // Verify RUN did not pollute submission history (only 1 SUBMIT entry should exist)
+        mockMvc.perform(get("/api/coding/problems/" + problemId + "/submissions")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].submissionMode").value("SUBMIT"));
+    }
+
+    @Test
+    void generateProblemEndpointUsesGeminiAndPersistsProblem() throws Exception {
+        String token = registerAndGetToken("coder.ai.gen@example.com");
+
+        // When AI disabled -> 503 Service Unavailable
+        when(aiProviderClient.isAvailable()).thenReturn(false);
+        mockMvc.perform(post("/api/coding/generate")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"topic\":\"Binary Search\",\"difficulty\":\"MEDIUM\"}"))
+                .andExpect(status().isServiceUnavailable());
+
+        // When AI enabled -> 201 Created with sample cases returned and problem stored
+        when(aiProviderClient.isAvailable()).thenReturn(true);
+        when(aiProviderClient.providerName()).thenReturn("GOOGLE_GEMINI (test)");
+        when(aiProviderClient.generateCodingProblem("Binary Search", DifficultyLevel.MEDIUM))
+                .thenReturn(new AiProviderClient.GeneratedCodingProblem(
+                        "First Occurrence in Sorted Array",
+                        "Binary Search",
+                        "Find the 0-based first index of target X in a sorted array, or -1.",
+                        "First line N and X, second line N integers",
+                        "Single integer index",
+                        "1 <= N <= 10^5",
+                        "Binary search left half when arr[mid] == X",
+                        "O(log N) time, O(1) space",
+                        "public class Main { public static void main(String[] a){} }",
+                        "print(-1)",
+                        "int main(){return 0;}",
+                        "public class Main { public static void main(String[] a){} }",
+                        java.util.List.of(new AiProviderClient.GeneratedCodingCase("5 4\n1 2 4 4 9", "2", "sample")),
+                        java.util.List.of(new AiProviderClient.GeneratedCodingCase("3 7\n1 2 3", "-1", "missing"))
+                ));
+
+        mockMvc.perform(post("/api/coding/generate")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"topic\":\"Binary Search\",\"difficulty\":\"MEDIUM\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.title").value("First Occurrence in Sorted Array"))
+                .andExpect(jsonPath("$.difficulty").value("MEDIUM"))
+                .andExpect(jsonPath("$.sampleTestCases", hasSize(1)));
     }
 }
