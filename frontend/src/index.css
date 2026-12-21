@@ -4,21 +4,21 @@
 
 :root,
 html.light {
-  --color-canvas: 241 245 249;
+  --color-canvas: 245 247 245;
   --color-surface: 255 255 255;
-  --color-elevated: 226 232 240;
-  --color-border: 182 194 207;
-  --color-ink: 15 23 42;
-  --color-ink-muted: 59 77 97;
+  --color-elevated: 235 239 235;
+  --color-border: 205 211 207;
+  --color-ink: 34 38 41;
+  --color-ink-muted: 107 110 112;
 }
 
 html.dark {
-  --color-canvas: 15 23 42;
-  --color-surface: 24 35 54;
-  --color-elevated: 59 77 97;
-  --color-border: 107 123 140;
-  --color-ink: 241 245 249;
-  --color-ink-muted: 168 181 194;
+  --color-canvas: 34 38 41;
+  --color-surface: 46 50 54;
+  --color-elevated: 71 75 79;
+  --color-border: 92 96 100;
+  --color-ink: 245 247 248;
+  --color-ink-muted: 162 166 169;
 }
 
 @layer base {
@@ -27,9 +27,9 @@ html.dark {
   }
 
   html.dark body {
-    background-color: #0F172A;
+    background-color: #141719;
     background-image:
-      linear-gradient(rgba(15, 23, 42, 0.72), rgba(24, 35, 54, 0.8)),
+      linear-gradient(rgba(16, 19, 21, 0.36), rgba(16, 19, 21, 0.52)),
       url('/images/site-bg.jpg');
     background-size: cover;
     background-position: center;
@@ -38,9 +38,9 @@ html.dark {
   }
 
   html.light body {
-    background-color: #f1f5f9;
+    background-color: #f5f7f5;
     background-image:
-      linear-gradient(rgba(241, 245, 249, 0.9), rgba(241, 245, 249, 0.94)),
+      linear-gradient(rgba(245, 247, 245, 0.88), rgba(245, 247, 245, 0.92)),
       url('/images/site-bg.jpg');
     background-size: cover;
     background-position: center;
@@ -53,108 +53,96 @@ html.dark {
   }
 
   html.dark select option {
-    background-color: #0F172A;
-    color: #f1f5f9;
+    background-color: #222629;
+    color: #f5f7f8;
   }
 
   html.light select option {
     background-color: #ffffff;
-    color: #0F172A;
+    color: #222629;
   }
 }
 
 @layer components {
   .card-panel {
-    @apply rounded-xl border border-borderSubtle/60 bg-surface/90 backdrop-blur-md transition-colors duration-200;
-    box-shadow: 0 12px 32px -12px rgba(4, 10, 22, 0.65);
+    @apply rounded-xl border border-borderSubtle bg-surface/85 backdrop-blur-md transition-colors duration-200;
+    box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.55);
   }
 
   html.light .card-panel {
-    box-shadow: 0 10px 26px -12px rgba(15, 23, 42, 0.12);
+    box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.08);
   }
 
   .input-field {
-    @apply w-full rounded-lg border border-borderSubtle/70 bg-canvas/85 px-3.5 py-2.5 text-sm text-ink placeholder-slate-400 transition focus:border-[#F3CA20] focus:outline-none focus:ring-2 focus:ring-[#F3CA20]/25;
+    @apply w-full rounded-lg border border-borderSubtle bg-canvas/85 px-3.5 py-2.5 text-sm text-ink placeholder-slate-400 transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/25;
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-[#FFC13B]/60 bg-[#F3CA20] px-4 py-2.5 text-sm font-bold text-[#0F172A] shadow-sm transition hover:bg-[#FFC13B] focus:outline-none focus:ring-2 focus:ring-[#F3CA20]/50 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-indigo-400/35 bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-borderSubtle/70 bg-elevated px-4 py-2.5 text-sm font-medium text-ink transition hover:border-[#F3CA20]/60 hover:bg-[#F3CA20]/15 focus:outline-none focus:ring-2 focus:ring-[#F3CA20]/30;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-borderSubtle bg-elevated px-4 py-2.5 text-sm font-medium text-ink transition hover:border-indigo-500/50 hover:bg-indigo-500/10 focus:outline-none focus:ring-2 focus:ring-indigo-500/30;
   }
 }
 
-/* Dark-mode Slate Gray harmony on Midnight Blue surfaces */
+/* Dark-mode charcoal slate-text harmony with #6B6E70 / #474B4F / #222629 */
 html.dark .text-slate-400 {
-  color: #a4b3c2;
+  color: #a6aaad;
 }
 
 html.dark .text-slate-500 {
-  color: #6B7B8C;
+  color: #6b6e70;
 }
 
-/* High-contrast Midnight Blue ink inside Gold primary buttons/badges */
-html.dark .btn-primary,
-html.dark .bg-indigo-600,
-html.dark .from-\[\#F3CA20\],
-html.light .btn-primary,
-html.light .bg-indigo-600,
-html.light .from-\[\#F3CA20\] {
-  color: #0F172A;
-}
-
-html.dark .bg-indigo-600 .text-white,
-html.light .bg-indigo-600 .text-white,
-html.dark .from-\[\#F3CA20\] .text-white,
-html.light .from-\[\#F3CA20\] .text-white {
-  color: #0F172A;
-}
-
-/* Bright (Light) Mode: Midnight Blue (#0F172A) & Slate (#3B4D61 / #6B7B8C) ink */
+/* Bright (Light) Mode contrast calibration across dark-first Tailwind utilities */
 html.light .text-white {
-  color: #0F172A;
+  color: #222629;
 }
 
 html.light .text-slate-100 {
-  color: #0F172A;
+  color: #222629;
 }
 
 html.light .text-slate-200 {
-  color: #1e293b;
+  color: #34383c;
 }
 
 html.light .text-slate-300 {
-  color: #3B4D61;
+  color: #474b4f;
 }
 
 html.light .text-slate-400 {
-  color: #556575;
+  color: #6b6e70;
 }
 
-/* Keep crisp white text inside dark-colored non-gold buttons & dark overlays */
+/* Keep crisp white text inside filled primary/accent buttons & dark modals */
+html.light .btn-primary,
+html.light .bg-indigo-600,
 html.light .bg-emerald-600,
 html.light .bg-rose-600,
 html.light .bg-amber-600,
 html.light .bg-cyan-600,
+html.light .from-indigo-600,
+html.light .from-indigo-600 .text-white,
 html.light .bg-black\/95 .text-white,
 html.light .bg-black\/90 .text-white,
+html.light .bg-indigo-600 .text-white,
 html.light .bg-emerald-600 .text-white {
   color: #ffffff;
 }
 
-/* Ensure high contrast for gold/amber accents in Bright Mode */
+/* Ensure high contrast for tinted badge/heading accents in Bright Mode */
 html.light .text-indigo-200,
 html.light .text-indigo-300,
 html.light .text-indigo-400 {
-  color: #9a6700;
+  color: #005500;
 }
 
 html.light .text-emerald-200,
 html.light .text-emerald-300,
 html.light .text-emerald-400 {
-  color: #15803d;
+  color: #004400;
 }
 
 html.light .text-cyan-200,
@@ -166,7 +154,7 @@ html.light .text-cyan-400 {
 html.light .text-amber-200,
 html.light .text-amber-300,
 html.light .text-amber-400 {
-  color: #a16207;
+  color: #b45309;
 }
 
 html.light .text-rose-200,
@@ -181,22 +169,22 @@ html.light .text-purple-400 {
   color: #7e22ce;
 }
 
-/* Soft light-mode equivalents for midnight-blue translucent hero cards */
+/* Soft light-mode equivalents for dark translucent hero/feature cards */
 html.light .from-indigo-950\/35,
 html.light .from-indigo-950\/40 {
-  --tw-gradient-from: rgb(254 249 195 / 0.72) var(--tw-gradient-from-position);
+  --tw-gradient-from: rgb(213 236 213 / 0.72) var(--tw-gradient-from-position);
 }
 
 html.light .to-cyan-950\/20,
 html.light .to-cyan-950\/30,
 html.light .to-indigo-950\/20,
 html.light .to-indigo-950\/30 {
-  --tw-gradient-to: rgb(226 232 240 / 0.85) var(--tw-gradient-to-position);
+  --tw-gradient-to: rgb(238 247 238 / 0.78) var(--tw-gradient-to-position);
 }
 
 html.light .bg-slate-800\/60,
 html.light .bg-slate-800\/70 {
-  background-color: rgb(226 232 240 / 0.9);
+  background-color: rgb(226 232 240 / 0.85);
 }
 
 html.light .bg-black\/95 .text-slate-300 {

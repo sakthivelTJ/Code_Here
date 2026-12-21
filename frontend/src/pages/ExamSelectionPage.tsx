@@ -791,7 +791,7 @@ export const ExamSelectionPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={generating}
-                  className="inline-flex items-center gap-2 rounded-lg border border-[#FFC13B]/60 bg-gradient-to-r from-[#F3CA20] via-[#FFC13B] to-[#eab308] px-5 py-2.5 text-xs font-bold text-[#0F172A] shadow-lg shadow-[#F3CA20]/20 transition hover:brightness-105 disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 via-indigo-500 to-indigo-400 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-indigo-500/25 transition hover:brightness-110 disabled:opacity-60"
                 >
                   <Sparkles className="h-4 w-4" />
                   {generating ? 'Generating Exam...' : 'Generate Randomized Exam'}
