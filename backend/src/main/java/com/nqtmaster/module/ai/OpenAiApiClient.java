@@ -172,6 +172,7 @@ public class OpenAiApiClient {
         String base = (cfg.getBaseUrl() == null || cfg.getBaseUrl().isBlank())
                 ? "https://api.openai.com"
                 : cfg.getBaseUrl().trim().replaceAll("/+$", "");
+        String completionsUri = base.endsWith("/v1") ? "/chat/completions" : "/v1/chat/completions";
 
         RestClient client = restClientBuilder.baseUrl(base).build();
 
@@ -190,7 +191,7 @@ public class OpenAiApiClient {
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             try {
                 JsonNode response = client.post()
-                        .uri("/v1/chat/completions")
+                        .uri(completionsUri)
                         .header("Authorization", "Bearer " + cfg.getApiKey().trim())
                         .contentType(MediaType.APPLICATION_JSON)
                         .body(body)
