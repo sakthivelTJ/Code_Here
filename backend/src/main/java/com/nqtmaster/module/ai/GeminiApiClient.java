@@ -22,7 +22,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
 @Component
-public class GeminiApiClient implements AiProviderClient {
+public class GeminiApiClient {
 
     private static final Logger log = LoggerFactory.getLogger(GeminiApiClient.class);
     private static final String GEMINI_BASE_URL = "https://generativelanguage.googleapis.com";
@@ -38,21 +38,18 @@ public class GeminiApiClient implements AiProviderClient {
         this.restClient = builder.baseUrl(GEMINI_BASE_URL).build();
     }
 
-    @Override
     public boolean isAvailable() {
         var cfg = appProperties.getAi().getGemini();
         return cfg.isEnabled() && cfg.getApiKey() != null && !cfg.getApiKey().isBlank();
     }
 
-    @Override
     public String providerName() {
         String active = resolvedModel.get();
         String model = (active != null && !active.isBlank()) ? active : appProperties.getAi().getGemini().getModel();
         return "GOOGLE_GEMINI (" + model + ")";
     }
 
-    @Override
-    public List<GeneratedCandidate> generateBatch(GenerationPrompt prompt) {
+    public List<AiProviderClient.GeneratedCandidate> generateBatch(AiProviderClient.GenerationPrompt prompt) {
         String systemPrompt = """
                 You are an expert placement assessment author creating original multiple-choice questions for practice.
                 Do NOT copy or claim any question is an official past exam question.
@@ -80,8 +77,7 @@ public class GeminiApiClient implements AiProviderClient {
         }
     }
 
-    @Override
-    public IndependentSolution solveIndependently(String questionText, List<String> options) {
+    public AiProviderClient.IndependentSolution solveIndependently(String questionText, List<String> options) {
         StringBuilder optList = new StringBuilder();
         for (int i = 0; i < options.size(); i++) {
             optList.append(i).append(": ").append(options.get(i)).append("\n");
@@ -98,14 +94,13 @@ public class GeminiApiClient implements AiProviderClient {
 
         String rawJson = callGeminiWithRetry(solverPrompt);
         try {
-            return objectMapper.readValue(cleanJsonFence(rawJson), IndependentSolution.class);
+            return objectMapper.readValue(cleanJsonFence(rawJson), AiProviderClient.IndependentSolution.class);
         } catch (Exception ex) {
             throw new IllegalStateException("Failed to parse Gemini independent verification JSON: " + ex.getMessage(), ex);
         }
     }
 
-    @Override
-    public ExplanationDraft generateStructuredExplanation(String questionText, List<String> options, String correctOptionText) {
+    public AiProviderClient.ExplanationDraft generateStructuredExplanation(String questionText, List<String> options, String correctOptionText) {
         String prompt = """
                 Provide a clear educational explanation for this placement question in strict JSON:
                 {"explanationText":"...", "solutionSteps":"...", "shortTrick":"...", "alternativeApproach":"..."}
@@ -116,14 +111,13 @@ public class GeminiApiClient implements AiProviderClient {
 
         String rawJson = callGeminiWithRetry(prompt);
         try {
-            return objectMapper.readValue(cleanJsonFence(rawJson), ExplanationDraft.class);
+            return objectMapper.readValue(cleanJsonFence(rawJson), AiProviderClient.ExplanationDraft.class);
         } catch (Exception ex) {
             throw new IllegalStateException("Failed to parse Gemini explanation JSON: " + ex.getMessage(), ex);
         }
     }
 
-    @Override
-    public GeneratedCodingProblem generateCodingProblem(String topic, DifficultyLevel difficulty) {
+    public AiProviderClient.GeneratedCodingProblem generateCodingProblem(String topic, DifficultyLevel difficulty) {
         String seedTag = UUID.randomUUID().toString().substring(0, 8);
         String prompt = """
                 You are an expert placement coding challenge author creating an original DSA programming problem.
@@ -161,7 +155,7 @@ public class GeminiApiClient implements AiProviderClient {
 
         String rawJson = callGeminiWithRetry(prompt);
         try {
-            return objectMapper.readValue(cleanJsonFence(rawJson), GeneratedCodingProblem.class);
+            return objectMapper.readValue(cleanJsonFence(rawJson), AiProviderClient.GeneratedCodingProblem.class);
         } catch (Exception ex) {
             throw new IllegalStateException("Failed to parse Gemini coding problem JSON: " + ex.getMessage(), ex);
         }

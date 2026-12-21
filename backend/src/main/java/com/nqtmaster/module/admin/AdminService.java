@@ -239,8 +239,11 @@ public class AdminService {
     @Transactional(readOnly = true)
     public SystemSettingsDto getSystemSettings() {
         var gemini = appProperties.getAi().getGemini();
+        var openai = appProperties.getAi().getOpenai();
         var judge0 = appProperties.getCoding().getJudge0();
         var onlineCompiler = appProperties.getCoding().getOnlineCompiler();
+        boolean aiReady = (openai.isEnabled() && openai.getApiKey() != null && !openai.getApiKey().isBlank())
+                || (gemini.isEnabled() && gemini.getApiKey() != null && !gemini.getApiKey().isBlank());
         boolean sandboxReady = (onlineCompiler.isEnabled()
                 && onlineCompiler.getApiKey() != null && !onlineCompiler.getApiKey().isBlank())
                 || (judge0.isEnabled() && judge0.getApiUrl() != null && !judge0.getApiUrl().isBlank());
@@ -249,7 +252,7 @@ public class AdminService {
                 getIntSetting("daily_gemini_request_limit", 100),
                 "true".equalsIgnoreCase(getSettingValue("background_generation_enabled", "false")),
                 getIntSetting("gemini_requests_today", 0),
-                gemini.isEnabled() && gemini.getApiKey() != null && !gemini.getApiKey().isBlank(),
+                aiReady,
                 sandboxReady
         );
     }

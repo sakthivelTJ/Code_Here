@@ -32,7 +32,11 @@ public class HealthController {
         integrations.put("gemini", Map.of(
                 "enabled", appProperties.getAi().getGemini().isEnabled(),
                 "configured", !isBlank(appProperties.getAi().getGemini().getApiKey()),
-                "phase", "Pending later phase"
+                "phase", "Configured via environment"
+        ));
+        integrations.put("openai", Map.of(
+                "enabled", appProperties.getAi().getOpenai().isEnabled(),
+                "configured", !isBlank(appProperties.getAi().getOpenai().getApiKey())
         ));
         integrations.put("judge0", Map.of(
                 "enabled", appProperties.getCoding().getJudge0().isEnabled(),

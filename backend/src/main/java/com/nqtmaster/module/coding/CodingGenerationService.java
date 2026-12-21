@@ -69,7 +69,7 @@ public class CodingGenerationService {
         if (!aiProviderClient.isAvailable()) {
             throw new ApiException(
                     HttpStatus.SERVICE_UNAVAILABLE,
-                    "Gemini AI is currently disabled. Set GEMINI_ENABLED=true and GEMINI_API_KEY in backend environment variables to generate AI coding problems."
+                    "AI generator is disabled. Set OPENAI_ENABLED=true & OPENAI_API_KEY (or GEMINI_ENABLED=true & GEMINI_API_KEY) on the backend."
             );
         }
 
@@ -109,7 +109,7 @@ public class CodingGenerationService {
             generationLogRepository.save(genLog);
             throw new ApiException(
                     HttpStatus.BAD_GATEWAY,
-                    "Failed to generate coding problem with Gemini AI: " + ex.getMessage()
+                    "Failed to generate coding problem with AI (" + aiProviderClient.providerName() + "): " + ex.getMessage()
             );
         }
 
