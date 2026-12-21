@@ -430,7 +430,9 @@ export const ExamRunnerPage: React.FC = () => {
 
   return (
     <div
-      className={`min-h-screen ${themeBg} select-none`}
+      className={`min-h-screen ${themeBg} ${
+        currentQuestion.questionType === 'CODING' ? 'select-text' : 'select-none'
+      }`}
       onCopy={(e) => {
         if (session.examMode === 'REAL_EXAM' && currentQuestion.questionType !== 'CODING') {
           e.preventDefault();

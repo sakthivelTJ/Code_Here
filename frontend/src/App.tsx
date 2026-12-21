@@ -13,6 +13,7 @@ import { ExamBlueprintPage } from './pages/ExamBlueprintPage';
 import { ExamRunnerPage } from './pages/ExamRunnerPage';
 import { ExamResultsPage } from './pages/ExamResultsPage';
 import { CodingWorkspacePage } from './pages/CodingWorkspacePage';
+import { CodingSolvePage } from './pages/CodingSolvePage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { AdminQuestionBankPage } from './pages/AdminQuestionBankPage';
@@ -79,7 +80,7 @@ export const App: React.FC = () => {
             path="/coding/:problemId"
             element={
               <ProtectedRoute>
-                <CodingWorkspacePage />
+                <CodingSolvePage />
               </ProtectedRoute>
             }
           />
