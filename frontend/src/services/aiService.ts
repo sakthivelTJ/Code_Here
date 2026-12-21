@@ -26,7 +26,9 @@ export const aiService = {
     sourceType: SourceType;
     autoApproveValidated: boolean;
   }): Promise<GenerationLog> {
-    const { data } = await apiClient.post<GenerationLog>('/ai/generate-questions', payload);
+    const { data } = await apiClient.post<GenerationLog>('/ai/generate-questions', payload, {
+      timeout: 60000,
+    });
     return data;
   },
 

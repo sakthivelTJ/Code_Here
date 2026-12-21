@@ -24,7 +24,9 @@ export const codingService = {
     language: CodingLanguage;
     sourceCode: string;
   }): Promise<CodingSubmission> {
-    const { data } = await apiClient.post<CodingSubmission>('/coding/run', payload);
+    const { data } = await apiClient.post<CodingSubmission>('/coding/run', payload, {
+      timeout: 60000,
+    });
     return data;
   },
 
@@ -34,7 +36,9 @@ export const codingService = {
     language: CodingLanguage;
     sourceCode: string;
   }): Promise<CodingSubmission> {
-    const { data } = await apiClient.post<CodingSubmission>('/coding/submit', payload);
+    const { data } = await apiClient.post<CodingSubmission>('/coding/submit', payload, {
+      timeout: 60000,
+    });
     return data;
   },
 
@@ -49,7 +53,9 @@ export const codingService = {
     topic: string;
     difficulty: DifficultyLevel;
   }): Promise<CodingProblem> {
-    const { data } = await apiClient.post<CodingProblem>('/coding/generate', payload);
+    const { data } = await apiClient.post<CodingProblem>('/coding/generate', payload, {
+      timeout: 60000,
+    });
     return data;
   },
 };

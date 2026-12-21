@@ -186,7 +186,7 @@ public class GeminiApiClient implements AiProviderClient {
         );
 
         try {
-            return invokeModelWithRetry(initialModel, apiKey, body, 2);
+            return invokeModelWithRetry(initialModel, apiKey, body, 1);
         } catch (ModelFailoverException firstFail) {
             log.warn("Gemini model '{}' failed ({}); trying alternative models.", initialModel, firstFail.statusCode);
             if (firstFail.statusCode == 404) {
@@ -195,7 +195,10 @@ public class GeminiApiClient implements AiProviderClient {
 
             List<String> candidates = discoverCandidateModels(apiKey, initialModel);
             ModelFailoverException lastFail = firstFail;
+            int tried = 0;
             for (String candidate : candidates) {
+                if (tried >= 3) break;
+                tried++;
                 try {
                     String text = invokeModelWithRetry(candidate, apiKey, body, 1);
                     if (firstFail.statusCode == 404) {
