@@ -180,7 +180,7 @@ export const DashboardPage: React.FC = () => {
             <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-borderSubtle pt-5">
               <Link
                 to="/exams"
-                className="inline-flex items-center gap-2 rounded-xl border border-[#FFC13B]/50 bg-gradient-to-r from-[#c7451d] via-[#e85a2d] to-[#FF6E40] px-6 py-3 text-sm font-bold text-white shadow-lg shadow-[#FF6E40]/25 transition hover:brightness-110"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#FFC13B]/60 bg-gradient-to-r from-[#F3CA20] via-[#FFC13B] to-[#eab308] px-6 py-3 text-sm font-bold text-[#0F172A] shadow-lg shadow-[#F3CA20]/20 transition hover:brightness-105"
               >
                 <Play className="h-4 w-4" />
                 Start Exam
