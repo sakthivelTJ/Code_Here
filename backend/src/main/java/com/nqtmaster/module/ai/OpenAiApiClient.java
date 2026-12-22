@@ -1,5 +1,6 @@
 package com.nqtmaster.module.ai;
 
+import com.fasterxml.jackson.core.json.JsonReadFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nqtmaster.config.AppProperties;
@@ -25,12 +26,15 @@ public class OpenAiApiClient {
 
     private final AppProperties appProperties;
     private final ObjectMapper objectMapper;
+    private final ObjectMapper lenientObjectMapper;
     private final RestClient.Builder restClientBuilder;
 
-    public OpenAiApiClient(AppProperties appProperties, ObjectMapper objectMapper, RestClient.Builder restClientBuilder) {
+    public OpenAiApiClient(AppProperties appProperties, ObjectMapper objectMapper, RestClient.Builder builder) {
         this.appProperties = appProperties;
         this.objectMapper = objectMapper;
-        this.restClientBuilder = restClientBuilder;
+        this.lenientObjectMapper = objectMapper.copy()
+                .configure(JsonReadFeature.ALLOW_UNESCAPED_CONTROL_CHARS.mappedFeature(), true);
+        this.restClientBuilder = builder;
     }
 
     public boolean isAvailable() {
@@ -65,11 +69,7 @@ public class OpenAiApiClient {
 
         String rawJson = callOpenAi(promptText);
         try {
-            BatchWrapper wrapper = objectMapper.readValue(cleanJsonFence(rawJson), BatchWrapper.class);
-            if (wrapper.questions() == null) {
-                throw new IllegalStateException("Missing 'questions' array.");
-            }
-            return wrapper.questions();
+            return lenientObjectMapper.readValue(cleanJsonFence(rawJson), BatchWrapper.class).questions();
         } catch (Exception ex) {
             throw new IllegalStateException("Failed to parse OpenAI batch JSON response: " + ex.getMessage(), ex);
         }
@@ -92,7 +92,7 @@ public class OpenAiApiClient {
 
         String rawJson = callOpenAi(promptText);
         try {
-            return objectMapper.readValue(cleanJsonFence(rawJson), AiProviderClient.IndependentSolution.class);
+            return lenientObjectMapper.readValue(cleanJsonFence(rawJson), AiProviderClient.IndependentSolution.class);
         } catch (Exception ex) {
             throw new IllegalStateException("Failed to parse OpenAI independent verification JSON: " + ex.getMessage(), ex);
         }
@@ -113,7 +113,7 @@ public class OpenAiApiClient {
 
         String rawJson = callOpenAi(promptText);
         try {
-            return objectMapper.readValue(cleanJsonFence(rawJson), AiProviderClient.ExplanationDraft.class);
+            return lenientObjectMapper.readValue(cleanJsonFence(rawJson), AiProviderClient.ExplanationDraft.class);
         } catch (Exception ex) {
             throw new IllegalStateException("Failed to parse OpenAI explanation JSON: " + ex.getMessage(), ex);
         }
@@ -157,7 +157,7 @@ public class OpenAiApiClient {
 
         String rawJson = callOpenAi(promptText);
         try {
-            return objectMapper.readValue(cleanJsonFence(rawJson), AiProviderClient.GeneratedCodingProblem.class);
+            return lenientObjectMapper.readValue(cleanJsonFence(rawJson), AiProviderClient.GeneratedCodingProblem.class);
         } catch (Exception ex) {
             throw new IllegalStateException("Failed to parse OpenAI coding problem JSON: " + ex.getMessage(), ex);
         }
@@ -175,20 +175,30 @@ public class OpenAiApiClient {
         String completionsUri = base.endsWith("/v1") ? "/chat/completions" : "/v1/chat/completions";
 
         RestClient client = restClientBuilder.baseUrl(base).build();
+        boolean useJsonFormat = true;
 
-        Map<String, Object> body = Map.of(
-                "model", cfg.getModel().trim(),
-                "messages", List.of(
-                        Map.of("role", "system", "content", "Return strict valid JSON only."),
-                        Map.of("role", "user", "content", promptText)
-                ),
-                "temperature", 0.4,
-                "response_format", Map.of("type", "json_object")
-        );
-
-        int maxAttempts = 2;
+        int maxAttempts = 3;
         long backoffMs = 600L;
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            Map<String, Object> body = useJsonFormat
+                    ? Map.of(
+                            "model", cfg.getModel().trim(),
+                            "messages", List.of(
+                                    Map.of("role", "system", "content", "Return strict valid JSON only."),
+                                    Map.of("role", "user", "content", promptText)
+                            ),
+                            "temperature", 0.4,
+                            "response_format", Map.of("type", "json_object")
+                    )
+                    : Map.of(
+                            "model", cfg.getModel().trim(),
+                            "messages", List.of(
+                                    Map.of("role", "system", "content", "Return ONLY valid JSON without markdown or extra prose."),
+                                    Map.of("role", "user", "content", promptText)
+                            ),
+                            "temperature", 0.4
+                    );
+
             try {
                 JsonNode response = client.post()
                         .uri(completionsUri)
@@ -208,6 +218,11 @@ public class OpenAiApiClient {
             } catch (HttpStatusCodeException ex) {
                 int code = ex.getStatusCode().value();
                 String detail = extractErrorMessage(ex.getResponseBodyAsString());
+                if (code == 400 && useJsonFormat && attempt < maxAttempts) {
+                    log.warn("Provider rejected response_format=json_object ({}); retrying without response_format.", detail);
+                    useJsonFormat = false;
+                    continue;
+                }
                 if ((code == 429 || code >= 500) && attempt < maxAttempts) {
                     sleepQuietly(backoffMs);
                     backoffMs *= 2;
@@ -245,7 +260,13 @@ public class OpenAiApiClient {
         if (trimmed.startsWith("```")) {
             trimmed = trimmed.replaceAll("^```(?:json)?\\s*", "").replaceAll("\\s*```$", "");
         }
-        return trimmed.trim();
+        trimmed = trimmed.trim();
+        int firstBrace = trimmed.indexOf('{');
+        int lastBrace = trimmed.lastIndexOf('}');
+        if (firstBrace >= 0 && lastBrace > firstBrace) {
+            return trimmed.substring(firstBrace, lastBrace + 1);
+        }
+        return trimmed;
     }
 
     private static void sleepQuietly(long ms) {
