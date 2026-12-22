@@ -115,10 +115,10 @@ export const LandingPage: React.FC = () => {
               <div>
                 <p className="text-[11px] uppercase tracking-wider text-slate-400">Backend & MySQL</p>
                 <p className="text-xs font-semibold text-slate-200">
-                  {health
+                  {health?.status && health?.database
                     ? `${health.status} · DB ${health.database}`
                     : healthError
-                      ? 'Offline (Start backend on :8080)'
+                      ? 'Offline (Check backend connection)'
                       : 'Checking health...'}
                 </p>
               </div>
@@ -129,7 +129,7 @@ export const LandingPage: React.FC = () => {
               <div>
                 <p className="text-[11px] uppercase tracking-wider text-slate-400">Gemini AI Engine</p>
                 <p className="text-xs font-semibold text-slate-200">
-                  {health?.integrations.gemini.enabled ? 'Active' : 'Ready (Configure Key)'}
+                  {health?.integrations?.gemini?.enabled ? 'Active' : 'Ready (Configure Key)'}
                 </p>
               </div>
             </div>
@@ -139,7 +139,8 @@ export const LandingPage: React.FC = () => {
               <div>
                 <p className="text-[11px] uppercase tracking-wider text-slate-400">Coding Sandbox</p>
                 <p className="text-xs font-semibold text-slate-200">
-                  {health?.integrations.onlineCompiler?.enabled || health?.integrations.judge0.enabled
+                  {health?.integrations?.onlineCompiler?.enabled ||
+                  health?.integrations?.judge0?.enabled
                     ? 'Active'
                     : 'Ready (Configure Key)'}
                 </p>
