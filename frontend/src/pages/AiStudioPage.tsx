@@ -93,7 +93,7 @@ export const AiStudioPage: React.FC = () => {
               Hybrid AI Generator, Pattern Analyzer & 10-Step Validator
             </h1>
             <p className="mt-1 text-sm text-slate-400">
-              Pre-generate validated questions ahead of exams, monitor OpenAI quota, and inspect
+              Pre-generate validated questions ahead of exams, monitor Gemini AI quota, and inspect
               independent solver verification logs.
             </p>
           </div>
@@ -105,14 +105,14 @@ export const AiStudioPage: React.FC = () => {
             }`}
           >
             <BrainCircuit className="h-3.5 w-3.5" />
-            {status?.geminiConfigured ? status.providerName : 'OpenAI Offline (Fallback Active)'}
+            {status?.geminiConfigured ? status.providerName : 'Gemini Offline (Fallback Active)'}
           </span>
         </div>
 
         {/* Status Cards */}
         <section className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="card-panel p-5">
-            <span className="text-xs text-slate-400">Daily OpenAI Quota</span>
+            <span className="text-xs text-slate-400">Daily Gemini Quota</span>
             <p className="mt-2 text-2xl font-bold text-white">
               {status?.requestsUsedToday ?? 0} / {status?.dailyRequestLimit ?? 100}
             </p>

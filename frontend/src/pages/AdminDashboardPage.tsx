@@ -357,7 +357,7 @@ export const AdminDashboardPage: React.FC = () => {
 
             <div className="rounded-lg border border-borderSubtle bg-canvas p-3 text-slate-400">
               <p>
-                Environment Keys Status: OpenAI ={' '}
+                Environment Keys Status: Gemini AI ={' '}
                 <strong className="text-slate-200">
                   {settings.geminiConfigured ? 'Configured' : 'Disabled / Not Set'}
                 </strong>{' '}

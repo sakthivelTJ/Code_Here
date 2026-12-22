@@ -193,7 +193,7 @@ export const CodingWorkspacePage: React.FC = () => {
               Want an unexpected interview-style problem?
             </h2>
             <p className="mt-1 text-xs text-slate-300">
-              Randomly pick any DSA topic and difficulty, generate a fresh question with OpenAI,
+              Randomly pick any DSA topic and difficulty, generate a fresh question with Gemini AI,
               and jump straight into the code editor.
             </p>
           </div>
@@ -263,7 +263,7 @@ export const CodingWorkspacePage: React.FC = () => {
             <div className="mb-4 flex items-center justify-between border-b border-borderSubtle pb-3">
               <div>
                 <p className="font-mono text-[11px] uppercase tracking-wider text-indigo-400">
-                  OpenAI Coding Generator
+                  Gemini AI Coding Generator
                 </p>
                 <h2 className="text-lg font-bold text-white">
                   {modalMode.kind === 'RANDOM'
