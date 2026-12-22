@@ -3,6 +3,7 @@ package com.nqtmaster.module.coding;
 import com.nqtmaster.module.coding.dto.CodingProblemResponse;
 import com.nqtmaster.module.coding.dto.CodingSubmissionResponse;
 import com.nqtmaster.module.coding.dto.GenerateCodingProblemRequest;
+import com.nqtmaster.module.coding.dto.RunCustomCodeRequest;
 import com.nqtmaster.module.coding.dto.RunOrSubmitCodeRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -57,6 +58,14 @@ public class CodingController {
             Authentication authentication
     ) {
         return ResponseEntity.ok(codingService.runSampleTests(request, authentication.getName()));
+    }
+
+    @PostMapping("/run-custom")
+    public ResponseEntity<CodingSubmissionResponse> runCustomTest(
+            @Valid @RequestBody RunCustomCodeRequest request,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(codingService.runCustomTest(request, authentication.getName()));
     }
 
     @PostMapping("/submit")

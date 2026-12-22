@@ -30,6 +30,19 @@ export const codingService = {
     return data;
   },
 
+  async runCustomInput(payload: {
+    problemId: number;
+    language: CodingLanguage;
+    sourceCode: string;
+    customInput: string;
+    expectedOutput?: string;
+  }): Promise<CodingSubmission> {
+    const { data } = await apiClient.post<CodingSubmission>('/coding/run-custom', payload, {
+      timeout: 120000,
+    });
+    return data;
+  },
+
   async submitSolution(payload: {
     problemId: number;
     attemptId?: number;
@@ -46,6 +59,11 @@ export const codingService = {
     const { data } = await apiClient.get<CodingSubmission[]>(
       `/coding/problems/${problemId}/submissions`
     );
+    return data;
+  },
+
+  async getSubmission(submissionId: number): Promise<CodingSubmission> {
+    const { data } = await apiClient.get<CodingSubmission>(`/coding/submissions/${submissionId}`);
     return data;
   },
 

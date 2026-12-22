@@ -6,6 +6,7 @@ import com.nqtmaster.module.ai.AiProviderClient;
 import com.nqtmaster.module.coding.CodeExecutionClient;
 import com.nqtmaster.module.coding.CodingLanguage;
 import com.nqtmaster.module.coding.CodingVerdict;
+import com.nqtmaster.module.coding.dto.RunCustomCodeRequest;
 import com.nqtmaster.module.coding.dto.RunOrSubmitCodeRequest;
 import com.nqtmaster.module.question.DifficultyLevel;
 import org.junit.jupiter.api.Test;
@@ -214,5 +215,39 @@ class CodingIntegrationTest {
                 .andExpect(jsonPath("$.title").value("First Occurrence in Sorted Array"))
                 .andExpect(jsonPath("$.difficulty").value("MEDIUM"))
                 .andExpect(jsonPath("$.sampleTestCases", hasSize(1)));
+    }
+
+    @Test
+    void runCustomExecutesTransientlyWithoutSavingHistory() throws Exception {
+        String token = registerAndGetToken("coder.custom@example.com");
+
+        MvcResult listRes = mockMvc.perform(get("/api/coding/problems")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn();
+        Long problemId = objectMapper.readTree(listRes.getResponse().getContentAsString()).get(0).get("id").asLong();
+
+        when(codeExecutionClient.execute(any()))
+                .thenReturn(new CodeExecutionClient.ExecutionResult(
+                        true, CodingVerdict.WRONG_ANSWER, false, "Wrong Answer", "Yes", null, null, 18, 12000
+                ));
+
+        RunCustomCodeRequest req = new RunCustomCodeRequest(
+                problemId, CodingLanguage.JAVA_21, "public class Main {}", "11", null
+        );
+
+        mockMvc.perform(post("/api/coding/run-custom")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verdict").value("ACCEPTED"))
+                .andExpect(jsonPath("$.submissionMode").value("RUN"))
+                .andExpect(jsonPath("$.testResults[0].actualOutput").value("Yes"));
+
+        mockMvc.perform(get("/api/coding/problems/" + problemId + "/submissions")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
     }
 }

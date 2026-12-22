@@ -5,6 +5,7 @@ import com.nqtmaster.common.exception.ResourceNotFoundException;
 import com.nqtmaster.module.analytics.AdaptiveDifficultyService;
 import com.nqtmaster.module.coding.dto.CodingProblemResponse;
 import com.nqtmaster.module.coding.dto.CodingSubmissionResponse;
+import com.nqtmaster.module.coding.dto.RunCustomCodeRequest;
 import com.nqtmaster.module.coding.dto.RunOrSubmitCodeRequest;
 import com.nqtmaster.module.user.User;
 import com.nqtmaster.module.user.UserRepository;
@@ -68,6 +69,89 @@ public class CodingService {
     @Transactional
     public CodingSubmissionResponse runSampleTests(RunOrSubmitCodeRequest req, String email) {
         return evaluate(req, SubmissionMode.RUN, email);
+    }
+
+    @Transactional(readOnly = true)
+    public CodingSubmissionResponse runCustomTest(RunCustomCodeRequest req, String email) {
+        User user = findUser(email);
+        CodingProblem cp = problemRepository.findById(req.problemId())
+                .orElseThrow(() -> new ResourceNotFoundException("Coding problem not found: " + req.problemId()));
+
+        String stdin = req.customInput() != null ? req.customInput() : "";
+        String expected = req.expectedOutput() != null ? req.expectedOutput().trim() : "";
+        boolean hasExpected = !expected.isBlank();
+
+        CodeExecutionClient.ExecutionResult execRes = executionClient.execute(
+                new CodeExecutionClient.ExecutionRequest(
+                        req.language(),
+                        req.sourceCode(),
+                        stdin,
+                        expected,
+                        cp.getTimeLimitMs(),
+                        cp.getMemoryLimitKb()
+                )
+        );
+
+        CodingVerdict verdict;
+        boolean passed;
+        String statusLabel;
+        if (!execRes.sandboxAvailable()) {
+            verdict = CodingVerdict.SANDBOX_UNAVAILABLE;
+            passed = false;
+            statusLabel = "SANDBOX_UNAVAILABLE";
+        } else if (execRes.verdict() == CodingVerdict.COMPILATION_ERROR
+                || execRes.verdict() == CodingVerdict.RUNTIME_ERROR
+                || execRes.verdict() == CodingVerdict.TIME_LIMIT_EXCEEDED) {
+            verdict = execRes.verdict();
+            passed = false;
+            statusLabel = execRes.statusLabel();
+        } else if (hasExpected) {
+            verdict = execRes.verdict();
+            passed = execRes.passed();
+            statusLabel = execRes.statusLabel();
+        } else {
+            verdict = CodingVerdict.ACCEPTED;
+            passed = true;
+            statusLabel = "Executed";
+        }
+
+        CodingTestCase syntheticCase = new CodingTestCase();
+        syntheticCase.setCodingProblem(cp);
+        syntheticCase.setInputData(stdin);
+        syntheticCase.setExpectedOutput(hasExpected ? expected : "(not specified)");
+        syntheticCase.setSample(true);
+
+        CodingTestResult tr = new CodingTestResult();
+        tr.setTestCase(syntheticCase);
+        tr.setSample(true);
+        tr.setPassed(passed);
+        tr.setStatusLabel(statusLabel);
+        tr.setRuntimeMs(execRes.runtimeMs());
+        tr.setMemoryKb(execRes.memoryKb());
+        tr.setActualOutput(execRes.stdout());
+        tr.setErrorMessage(execRes.stderr());
+
+        CodingSubmission submission = new CodingSubmission();
+        submission.setUser(user);
+        submission.setCodingProblem(cp);
+        submission.setLanguage(req.language());
+        submission.setSourceCode(req.sourceCode());
+        submission.setSubmissionMode(SubmissionMode.RUN);
+        submission.setVerdict(verdict);
+        submission.setPassedCases(passed ? 1 : 0);
+        submission.setTotalCases(1);
+        submission.setScoreAwarded(BigDecimal.ZERO);
+        submission.setMaxScore(cp.getQuestion().getMarks());
+        submission.setMaxRuntimeMs(execRes.runtimeMs());
+        submission.setMaxMemoryKb(execRes.memoryKb());
+        submission.setCompileOutput(execRes.compileOutput());
+        submission.setFeedbackSummary(
+                hasExpected
+                        ? (passed ? "Custom test matched your expected output." : "Custom output did not match expected output.")
+                        : "Custom input executed cleanly without saving to submission history."
+        );
+
+        return CodingSubmissionResponse.from(submission, List.of(tr));
     }
 
     @Transactional
