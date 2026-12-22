@@ -134,16 +134,12 @@ public class GeminiApiClient {
                 {
                   "title": "concise problem title (under 100 chars)",
                   "subtopic": "%s",
-                  "problemStatement": "clear problem statement with example walkthrough",
+                  "problemStatement": "clear, concise problem statement (under 140 words) with one brief example",
                   "inputFormat": "exact stdin input format",
                   "outputFormat": "exact stdout output format",
                   "constraintsText": "clear input size and value constraints",
-                  "sampleExplanation": "brief explanation of sample #1",
+                  "sampleExplanation": "one-sentence explanation of sample #1",
                   "expectedComplexity": "e.g. O(N log N) time, O(1) space",
-                  "starterCodeJava": "valid Java 21 template using public class Main with Scanner reading stdin",
-                  "starterCodePython": "valid Python 3 template reading from input()/sys.stdin",
-                  "starterCodeCpp": "valid C++20 template using #include <iostream> and int main()",
-                  "referenceSolutionJava": "complete working Java solution using public class Main",
                   "sampleCases": [
                     {"inputData": "stdin text", "expectedOutput": "exact stdout text", "edgeCaseTag": "sample"}
                   ],
@@ -153,8 +149,7 @@ public class GeminiApiClient {
                 }
 
                 Rules:
-                - Include 2 sampleCases and 3 hiddenCases with concise inputs and exact stdout expectedOutputs.
-                - Keep problemStatement concise (under 180 words) and starterCode fields brief (minimal stdin stubs).
+                - Include 2 sampleCases and 3 hiddenCases with short inputs and exact stdout expectedOutputs.
                 - Use standard stdin/stdout only (no file I/O).
                 """.formatted(seedTag, topic, difficulty.name(), topic);
 
@@ -179,13 +174,15 @@ public class GeminiApiClient {
         try {
             return invokeModelWithRetry(initialModel, apiKey, promptText, 1);
         } catch (ModelFailoverException firstFail) {
-            log.warn("Gemini model '{}' failed ({}); trying alternative models.", initialModel, firstFail.statusCode);
+            log.warn("Gemini model '{}' failed ({}): {}; trying alternative models.", initialModel, firstFail.statusCode, firstFail.getMessage());
             if (firstFail.statusCode == 404 || firstFail.statusCode == 504) {
                 resolvedModel.compareAndSet(initialModel, null);
             }
 
+            List<String> attempts = new ArrayList<>();
+            attempts.add(initialModel + ": " + firstFail.getMessage());
+
             List<String> candidates = discoverCandidateModels(apiKey, initialModel);
-            ModelFailoverException lastFail = firstFail;
             int tried = 0;
             for (String candidate : candidates) {
                 if (tried >= 2) break;
@@ -198,10 +195,10 @@ public class GeminiApiClient {
                     log.info("Gemini failover succeeded with model: {}", candidate);
                     return text;
                 } catch (ModelFailoverException nextFail) {
-                    lastFail = nextFail;
+                    attempts.add(candidate + ": " + nextFail.getMessage());
                 }
             }
-            throw new IllegalStateException(lastFail.getMessage(), lastFail);
+            throw new IllegalStateException(String.join(" | ", attempts), firstFail);
         }
     }
 
@@ -209,11 +206,11 @@ public class GeminiApiClient {
         Map<String, Object> genConfig = new LinkedHashMap<>();
         genConfig.put("temperature", 0.4);
         genConfig.put("responseMimeType", "application/json");
-        genConfig.put("maxOutputTokens", 2400);
+        genConfig.put("maxOutputTokens", 1800);
 
-        // Disable Gemini 2.5 thinking overhead on Flash models so JSON responses finish in a few seconds.
+        // Disable Gemini thinking overhead on Flash/alias models (2.5+, flash-latest, 3.x) for fast JSON replies.
         String lower = modelId.toLowerCase();
-        if (allowThinkingConfig && lower.contains("2.5") && !lower.contains("pro")) {
+        if (allowThinkingConfig && lower.contains("flash") && !lower.contains("2.0") && !lower.contains("1.5")) {
             genConfig.put("thinkingConfig", Map.of("thinkingBudget", 0));
         }
 

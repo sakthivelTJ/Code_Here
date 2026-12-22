@@ -25,7 +25,7 @@ export const codingService = {
     sourceCode: string;
   }): Promise<CodingSubmission> {
     const { data } = await apiClient.post<CodingSubmission>('/coding/run', payload, {
-      timeout: 90000,
+      timeout: 120000,
     });
     return data;
   },
@@ -37,7 +37,7 @@ export const codingService = {
     sourceCode: string;
   }): Promise<CodingSubmission> {
     const { data } = await apiClient.post<CodingSubmission>('/coding/submit', payload, {
-      timeout: 90000,
+      timeout: 120000,
     });
     return data;
   },
@@ -54,7 +54,7 @@ export const codingService = {
     difficulty: DifficultyLevel;
   }): Promise<CodingProblem> {
     const { data } = await apiClient.post<CodingProblem>('/coding/generate', payload, {
-      timeout: 90000,
+      timeout: 120000,
     });
     return data;
   },
