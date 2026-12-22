@@ -202,15 +202,20 @@ public class GeminiApiClient {
         }
     }
 
-    private Map<String, Object> buildRequestBody(String promptText, String modelId, boolean allowThinkingConfig) {
+    private Map<String, Object> buildRequestBody(
+            String promptText,
+            String modelId,
+            boolean allowThinkingConfig,
+            boolean allowJsonMimeType
+    ) {
         Map<String, Object> genConfig = new LinkedHashMap<>();
         genConfig.put("temperature", 0.4);
-        genConfig.put("responseMimeType", "application/json");
+        if (allowJsonMimeType) {
+            genConfig.put("responseMimeType", "application/json");
+        }
         genConfig.put("maxOutputTokens", 1800);
 
-        // Disable Gemini thinking overhead on Flash/alias models (2.5+, flash-latest, 3.x) for fast JSON replies.
-        String lower = modelId.toLowerCase();
-        if (allowThinkingConfig && lower.contains("flash") && !lower.contains("2.0") && !lower.contains("1.5")) {
+        if (allowThinkingConfig && supportsThinkingBudgetZero(modelId)) {
             genConfig.put("thinkingConfig", Map.of("thinkingBudget", 0));
         }
 
@@ -220,13 +225,23 @@ public class GeminiApiClient {
         );
     }
 
+    private static boolean supportsThinkingBudgetZero(String modelId) {
+        String lower = modelId.toLowerCase();
+        return !lower.contains("lite")
+                && !lower.contains("2.0")
+                && !lower.contains("1.5")
+                && !lower.contains("pro")
+                && (lower.contains("2.5") || lower.contains("flash-latest"));
+    }
+
     private String invokeModelWithRetry(String modelId, String apiKey, String promptText, int maxAttempts) {
         String uri = "/v1beta/models/" + modelId + ":generateContent?key=" + apiKey;
         long backoffMs = 500L;
-        boolean allowThinkingConfig = true;
+        boolean allowThinkingConfig = supportsThinkingBudgetZero(modelId);
+        boolean allowJsonMimeType = true;
 
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
-            Map<String, Object> body = buildRequestBody(promptText, modelId, allowThinkingConfig);
+            Map<String, Object> body = buildRequestBody(promptText, modelId, allowThinkingConfig, allowJsonMimeType);
             try {
                 String rawBody = restClient.post()
                         .uri(uri)
@@ -250,11 +265,18 @@ public class GeminiApiClient {
             } catch (HttpStatusCodeException ex) {
                 int code = ex.getStatusCode().value();
                 String detail = extractGeminiErrorMessage(ex.getResponseBodyAsString());
-                if (code == 400 && allowThinkingConfig && detail != null
-                        && (detail.toLowerCase().contains("thinking") || detail.toLowerCase().contains("generation_config"))) {
-                    allowThinkingConfig = false;
-                    attempt--;
-                    continue;
+                boolean isApiKeyError = detail != null && detail.toLowerCase().contains("api key");
+                if (code == 400 && !isApiKeyError) {
+                    if (allowThinkingConfig) {
+                        allowThinkingConfig = false;
+                        attempt--;
+                        continue;
+                    }
+                    if (allowJsonMimeType) {
+                        allowJsonMimeType = false;
+                        attempt--;
+                        continue;
+                    }
                 }
                 if (code == 404) {
                     throw new ModelFailoverException(
@@ -391,9 +413,18 @@ public class GeminiApiClient {
     private static String cleanJsonFence(String raw) {
         String trimmed = raw.trim();
         if (trimmed.startsWith("```")) {
-            trimmed = trimmed.replaceAll("^```(?:json)?\\s*", "").replaceAll("\\s*```$", "");
+            trimmed = trimmed.replaceAll("^```(?:json)?\\s*", "").replaceAll("\\s*```$", "").trim();
         }
-        return trimmed.trim();
+        if (!(trimmed.startsWith("{") || trimmed.startsWith("["))) {
+            int firstObj = trimmed.indexOf('{');
+            int firstArr = trimmed.indexOf('[');
+            int start = (firstObj >= 0 && (firstArr < 0 || firstObj < firstArr)) ? firstObj : firstArr;
+            int end = (start == firstObj) ? trimmed.lastIndexOf('}') : trimmed.lastIndexOf(']');
+            if (start >= 0 && end > start) {
+                return trimmed.substring(start, end + 1).trim();
+            }
+        }
+        return trimmed;
     }
 
     private static void sleepQuietly(long ms) {

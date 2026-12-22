@@ -168,4 +168,44 @@ class GeminiApiClientUnitTest {
         assertThat(problem.title()).isEqualTo("Fast Prefix Array");
         server.verify();
     }
+
+    @Test
+    void retriesGeneric400WithoutResponseMimeTypeOnFlashLite() {
+        AppProperties props = new AppProperties();
+        props.getAi().getGemini().setEnabled(true);
+        props.getAi().getGemini().setApiKey("test-gemini-key");
+        props.getAi().getGemini().setModel("gemini-3.5-flash-lite");
+
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+
+        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=test-gemini-key"))
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST)
+                        .body("{\"error\":{\"message\":\"Request contains an invalid argument.\"}}"));
+
+        String candidatePayload = """
+                {
+                  "candidates": [
+                    {
+                      "content": {
+                        "parts": [
+                          {
+                            "text": "```json\\n{\\"title\\":\\"Array Peak\\",\\"subtopic\\":\\"Arrays\\",\\"problemStatement\\":\\"Find peak\\",\\"inputFormat\\":\\"N\\",\\"outputFormat\\":\\"Int\\",\\"constraintsText\\":\\"1<=N<=1000\\",\\"sampleExplanation\\":\\"Scan\\",\\"expectedComplexity\\":\\"O(N)\\",\\"sampleCases\\":[{\\"inputData\\":\\"1\\",\\"expectedOutput\\":\\"1\\",\\"edgeCaseTag\\":\\"sample\\"}],\\"hiddenCases\\":[{\\"inputData\\":\\"2\\",\\"expectedOutput\\":\\"2\\",\\"edgeCaseTag\\":\\"hidden\\"}]}\\n```"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+                """;
+        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=test-gemini-key"))
+                .andRespond(withSuccess(candidatePayload, MediaType.APPLICATION_JSON));
+
+        GeminiApiClient client = new GeminiApiClient(props, new ObjectMapper(), builder);
+        AiProviderClient.GeneratedCodingProblem problem =
+                client.generateCodingProblem("Arrays", DifficultyLevel.EASY);
+
+        assertThat(problem.title()).isEqualTo("Array Peak");
+        server.verify();
+    }
 }
