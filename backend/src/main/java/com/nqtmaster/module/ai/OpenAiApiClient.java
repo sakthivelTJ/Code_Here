@@ -120,13 +120,24 @@ public class OpenAiApiClient {
     }
 
     public AiProviderClient.GeneratedCodingProblem generateCodingProblem(String topic, DifficultyLevel difficulty) {
+        return generateCodingProblem(topic, difficulty, null);
+    }
+
+    public AiProviderClient.GeneratedCodingProblem generateCodingProblem(
+            String topic,
+            DifficultyLevel difficulty,
+            String patternGuidance
+    ) {
         String seedTag = UUID.randomUUID().toString().substring(0, 8);
+        String guidanceBlock = (patternGuidance != null && !patternGuidance.isBlank())
+                ? "Pattern guidance: " + patternGuidance + "\n"
+                : "";
         String promptText = """
                 You are an expert placement coding challenge author creating an original DSA programming problem.
                 Random variation seed: %s (create a fresh, non-repetitive scenario).
                 DSA Topic: %s
                 Difficulty Level: %s
-
+                %s
                 Return ONLY valid JSON with these exact keys:
                 {
                   "title": "concise problem title (under 100 chars)",
@@ -153,7 +164,7 @@ public class OpenAiApiClient {
                 - Include 2 sampleCases and 3 hiddenCases.
                 - Ensure every expectedOutput matches the exact stdout for its inputData.
                 - Use standard stdin/stdout only (no file I/O).
-                """.formatted(seedTag, topic, difficulty.name(), topic);
+                """.formatted(seedTag, topic, difficulty.name(), guidanceBlock, topic);
 
         String rawJson = callOpenAi(promptText);
         try {

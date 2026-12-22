@@ -119,21 +119,30 @@ public class RoutingAiProviderClient implements AiProviderClient {
 
     @Override
     public GeneratedCodingProblem generateCodingProblem(String topic, DifficultyLevel difficulty) {
+        return generateCodingProblem(topic, difficulty, null);
+    }
+
+    @Override
+    public GeneratedCodingProblem generateCodingProblem(
+            String topic,
+            DifficultyLevel difficulty,
+            String patternGuidance
+    ) {
         if (useOpenAiPrimary()) {
             try {
-                return openAiClient.generateCodingProblem(topic, difficulty);
+                return openAiClient.generateCodingProblem(topic, difficulty, patternGuidance);
             } catch (RuntimeException ex) {
                 if (canFallbackToGemini()) {
-                    return geminiClient.generateCodingProblem(topic, difficulty);
+                    return geminiClient.generateCodingProblem(topic, difficulty, patternGuidance);
                 }
                 throw ex;
             }
         }
         try {
-            return geminiClient.generateCodingProblem(topic, difficulty);
+            return geminiClient.generateCodingProblem(topic, difficulty, patternGuidance);
         } catch (RuntimeException ex) {
             if (canFallbackToOpenAi()) {
-                return openAiClient.generateCodingProblem(topic, difficulty);
+                return openAiClient.generateCodingProblem(topic, difficulty, patternGuidance);
             }
             throw ex;
         }

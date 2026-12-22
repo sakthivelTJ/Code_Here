@@ -114,7 +114,7 @@ public class AiGenerationService {
         int rejectedCount = 0;
 
         try {
-            String guidance = patternAnalyzerService.buildPromptGuidance(req.section());
+            String guidance = patternAnalyzerService.buildPromptGuidance(req.section(), req.topic());
             List<AiProviderClient.GeneratedCandidate> candidates = aiProviderClient.generateBatch(
                     new AiProviderClient.GenerationPrompt(
                             req.section(),

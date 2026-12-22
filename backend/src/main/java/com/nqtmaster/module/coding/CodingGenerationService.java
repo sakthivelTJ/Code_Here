@@ -3,6 +3,7 @@ package com.nqtmaster.module.coding;
 import com.nqtmaster.common.exception.ApiException;
 import com.nqtmaster.module.ai.AiProviderClient;
 import com.nqtmaster.module.ai.GenerationLogStatus;
+import com.nqtmaster.module.ai.PatternAnalyzerService;
 import com.nqtmaster.module.ai.QuestionGenerationLog;
 import com.nqtmaster.module.ai.QuestionGenerationLogRepository;
 import com.nqtmaster.module.ai.SystemSetting;
@@ -12,6 +13,7 @@ import com.nqtmaster.module.coding.dto.GenerateCodingProblemRequest;
 import com.nqtmaster.module.question.*;
 import com.nqtmaster.module.user.User;
 import com.nqtmaster.module.user.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -38,6 +40,7 @@ public class CodingGenerationService {
     private final SystemSettingRepository settingRepository;
     private final UserRepository userRepository;
     private final TransactionTemplate transactionTemplate;
+    private final PatternAnalyzerService patternAnalyzerService;
 
     public CodingGenerationService(
             AiProviderClient aiProviderClient,
@@ -50,6 +53,24 @@ public class CodingGenerationService {
             UserRepository userRepository,
             TransactionTemplate transactionTemplate
     ) {
+        this(aiProviderClient, categoryRepository, sourceRepository, questionRepository,
+                codingProblemRepository, generationLogRepository, settingRepository,
+                userRepository, transactionTemplate, new PatternAnalyzerService());
+    }
+
+    @Autowired
+    public CodingGenerationService(
+            AiProviderClient aiProviderClient,
+            QuestionCategoryRepository categoryRepository,
+            QuestionSourceRepository sourceRepository,
+            QuestionRepository questionRepository,
+            CodingProblemRepository codingProblemRepository,
+            QuestionGenerationLogRepository generationLogRepository,
+            SystemSettingRepository settingRepository,
+            UserRepository userRepository,
+            TransactionTemplate transactionTemplate,
+            PatternAnalyzerService patternAnalyzerService
+    ) {
         this.aiProviderClient = aiProviderClient;
         this.categoryRepository = categoryRepository;
         this.sourceRepository = sourceRepository;
@@ -59,6 +80,7 @@ public class CodingGenerationService {
         this.settingRepository = settingRepository;
         this.userRepository = userRepository;
         this.transactionTemplate = transactionTemplate;
+        this.patternAnalyzerService = patternAnalyzerService;
     }
 
     public CodingProblemResponse generateForTopicAndDifficulty(
@@ -99,7 +121,8 @@ public class CodingGenerationService {
 
         AiProviderClient.GeneratedCodingProblem generated;
         try {
-            generated = aiProviderClient.generateCodingProblem(topic, difficulty);
+            String codingGuidance = patternAnalyzerService.buildCodingPatternGuidance(topic, difficulty);
+            generated = aiProviderClient.generateCodingProblem(topic, difficulty, codingGuidance);
             validateGenerated(generated);
         } catch (ApiException ex) {
             throw ex;

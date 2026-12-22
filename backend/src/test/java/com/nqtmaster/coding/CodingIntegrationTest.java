@@ -22,6 +22,8 @@ import org.springframework.test.web.servlet.MvcResult;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -189,7 +191,7 @@ class CodingIntegrationTest {
         // When AI enabled -> 201 Created with sample cases returned and problem stored
         when(aiProviderClient.isAvailable()).thenReturn(true);
         when(aiProviderClient.providerName()).thenReturn("GOOGLE_GEMINI (test)");
-        when(aiProviderClient.generateCodingProblem("Binary Search", DifficultyLevel.MEDIUM))
+        when(aiProviderClient.generateCodingProblem(eq("Binary Search"), eq(DifficultyLevel.MEDIUM), anyString()))
                 .thenReturn(new AiProviderClient.GeneratedCodingProblem(
                         "First Occurrence in Sorted Array",
                         "Binary Search",

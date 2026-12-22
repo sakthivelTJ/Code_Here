@@ -80,4 +80,12 @@ public interface AiProviderClient {
     ExplanationDraft generateStructuredExplanation(String questionText, List<String> options, String correctOptionText);
 
     GeneratedCodingProblem generateCodingProblem(String topic, DifficultyLevel difficulty);
+
+    default GeneratedCodingProblem generateCodingProblem(
+            String topic,
+            DifficultyLevel difficulty,
+            String patternGuidance
+    ) {
+        return generateCodingProblem(topic, difficulty);
+    }
 }
