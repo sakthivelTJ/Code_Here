@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
 import {
@@ -16,8 +16,10 @@ import {
   Copy,
   Cpu,
   FileText,
+  GripHorizontal,
   History,
   ListChecks,
+  Loader2,
   Lock,
   Maximize2,
   Minimize2,
@@ -83,6 +85,11 @@ export const CodingSolvePage: React.FC = () => {
   const [consoleCollapsed, setConsoleCollapsed] = useState(false);
   const [maximizedPane, setMaximizedPane] = useState<MaximizedPane>('none');
 
+  const rightColRef = useRef<HTMLElement | null>(null);
+  const monacoEditorRef = useRef<{ getValue: () => string } | null>(null);
+  const [editorSplitPct, setEditorSplitPct] = useState<number>(64);
+  const [isDraggingSplit, setIsDraggingSplit] = useState<boolean>(false);
+
   const [editorDark, setEditorDark] = useState<boolean>(isDark);
   const [showSettings, setShowSettings] = useState(false);
   const [fontSize, setFontSize] = useState<number>(14);
@@ -97,6 +104,8 @@ export const CodingSolvePage: React.FC = () => {
   const [submissions, setSubmissions] = useState<CodingSubmission[]>([]);
   const [activeResult, setActiveResult] = useState<CodingSubmission | null>(null);
   const [runningMode, setRunningMode] = useState<'run' | 'submit' | 'custom' | null>(null);
+  const [runSequence, setRunSequence] = useState<number>(0);
+  const [lastEvaluatedAt, setLastEvaluatedAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(!(preloaded && preloaded.id === numericId));
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -166,24 +175,57 @@ export const CodingSolvePage: React.FC = () => {
     }
   };
 
+  const getLatestCode = useCallback((): string => {
+    const editorVal = monacoEditorRef.current?.getValue();
+    return typeof editorVal === 'string' ? editorVal : code;
+  }, [code]);
+
+  const handleDividerPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    if (!rightColRef.current) return;
+    setIsDraggingSplit(true);
+
+    const updateSplitFromY = (clientY: number) => {
+      if (!rightColRef.current) return;
+      const rect = rightColRef.current.getBoundingClientRect();
+      if (rect.height <= 0) return;
+      const rawPct = ((clientY - rect.top) / rect.height) * 100;
+      const clamped = Math.min(88, Math.max(25, rawPct));
+      setEditorSplitPct(clamped);
+    };
+
+    const onPointerMove = (moveEvent: PointerEvent) => {
+      updateSplitFromY(moveEvent.clientY);
+    };
+    const onPointerUp = () => {
+      setIsDraggingSplit(false);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+  };
+
   const handleRun = async () => {
-    if (!problem) return;
-    if (bottomTab === 'customCases') {
-      await handleRunCustom();
-      return;
-    }
+    if (!problem || runningMode !== null) return;
+    const latestCode = getLatestCode();
+    setCode(latestCode);
     setRunningMode('run');
     setError(null);
+    setActiveResult(null);
+    setConsoleCollapsed(false);
+    setBottomTab('testResults');
     try {
       const res = await codingService.runSamples({
         problemId: problem.id,
         language,
-        sourceCode: code,
+        sourceCode: latestCode,
       });
       setActiveResult(res);
       setSelectedResultIdx(0);
-      setConsoleCollapsed(false);
-      setBottomTab('testResults');
+      setRunSequence((n) => n + 1);
+      setLastEvaluatedAt(new Date().toLocaleTimeString());
     } catch (err) {
       setError(extractApiError(err).message);
     } finally {
@@ -192,21 +234,26 @@ export const CodingSolvePage: React.FC = () => {
   };
 
   const handleRunCustom = async () => {
-    if (!problem) return;
+    if (!problem || runningMode !== null) return;
+    const latestCode = getLatestCode();
+    setCode(latestCode);
     setRunningMode('custom');
     setError(null);
+    setActiveResult(null);
+    setConsoleCollapsed(false);
+    setBottomTab('testResults');
     try {
       const res = await codingService.runCustomInput({
         problemId: problem.id,
         language,
-        sourceCode: code,
+        sourceCode: latestCode,
         customInput,
         expectedOutput: customExpected,
       });
       setActiveResult(res);
       setSelectedResultIdx(0);
-      setConsoleCollapsed(false);
-      setBottomTab('testResults');
+      setRunSequence((n) => n + 1);
+      setLastEvaluatedAt(new Date().toLocaleTimeString());
     } catch (err) {
       setError(extractApiError(err).message);
     } finally {
@@ -215,19 +262,24 @@ export const CodingSolvePage: React.FC = () => {
   };
 
   const handleSubmit = async () => {
-    if (!problem) return;
+    if (!problem || runningMode !== null) return;
+    const latestCode = getLatestCode();
+    setCode(latestCode);
     setRunningMode('submit');
     setError(null);
+    setActiveResult(null);
+    setConsoleCollapsed(false);
+    setBottomTab('testResults');
     try {
       const res = await codingService.submitSolution({
         problemId: problem.id,
         language,
-        sourceCode: code,
+        sourceCode: latestCode,
       });
       setActiveResult(res);
       setSelectedResultIdx(0);
-      setConsoleCollapsed(false);
-      setBottomTab('testResults');
+      setRunSequence((n) => n + 1);
+      setLastEvaluatedAt(new Date().toLocaleTimeString());
       const updatedHistory = await codingService.listProblemSubmissions(problem.id);
       setSubmissions(updatedHistory);
     } catch (err) {
@@ -648,18 +700,30 @@ export const CodingSolvePage: React.FC = () => {
               )
             )}
 
-            {/* RIGHT COLUMN: Code Editor (Top) + Test Case & Results Console (Bottom) */}
+            {/* RIGHT COLUMN: Code Editor (Top) + Draggable Track + Test Case & Results Console (Bottom) */}
             {maximizedPane !== 'left' && (
-              <section className="flex min-h-0 flex-col gap-2 select-text">
+              <section
+                ref={rightColRef}
+                className="flex min-h-0 flex-col gap-1.5 select-text"
+              >
+                {isDraggingSplit && (
+                  <div className="fixed inset-0 z-50 cursor-row-resize" />
+                )}
+
                 {/* TOP RIGHT: MONACO CODE EDITOR PANE */}
                 {maximizedPane !== 'console' && (
                   <div
+                    style={
+                      maximizedPane === 'none' && !editorCollapsed && !consoleCollapsed
+                        ? { height: `calc(${editorSplitPct}% - 10px)` }
+                        : undefined
+                    }
                     className={`flex flex-col overflow-hidden rounded-xl border ${paneBg} ${
                       editorCollapsed
                         ? 'shrink-0'
                         : maximizedPane === 'editor' || consoleCollapsed
-                        ? 'flex-1 min-h-[480px]'
-                        : 'flex-[1.35] min-h-[320px]'
+                        ? 'flex-1 min-h-[420px]'
+                        : 'min-h-[260px] lg:min-h-[170px] lg:shrink-0'
                     }`}
                   >
                     {/* Header: <> Code + Chevron */}
@@ -797,12 +861,15 @@ export const CodingSolvePage: React.FC = () => {
                         </div>
 
                         {/* Monaco Editor Canvas */}
-                        <div className="min-h-[220px] flex-1 w-full">
+                        <div className="min-h-[120px] flex-1 w-full">
                           <Editor
                             height="100%"
                             language={monacoLang}
                             theme={editorDark ? 'vs-dark' : 'light'}
                             value={code}
+                            onMount={(editor) => {
+                              monacoEditorRef.current = editor;
+                            }}
                             onChange={(val) => setCode(val ?? '')}
                             options={{
                               fontSize,
@@ -843,10 +910,28 @@ export const CodingSolvePage: React.FC = () => {
                   </div>
                 )}
 
-                {/* Subtle Split Divider Pill */}
+                {/* Interactive Draggable Track Splitter (Resize Code Editor vs Test Cases Console) */}
                 {maximizedPane === 'none' && !editorCollapsed && !consoleCollapsed && (
-                  <div className="flex justify-center py-0.5">
-                    <div className="h-1 w-10 rounded-full bg-slate-600/70" />
+                  <div
+                    role="separator"
+                    aria-orientation="horizontal"
+                    aria-label="Drag to resize code editor and test cases panel"
+                    onPointerDown={handleDividerPointerDown}
+                    onDoubleClick={() => setEditorSplitPct((prev) => (prev > 76 ? 64 : 84))}
+                    title="Drag up or down to resize editor & test cases (double-click to toggle compact console)"
+                    className={`group hidden lg:flex h-3.5 shrink-0 cursor-row-resize items-center justify-center rounded-md transition select-none ${
+                      isDraggingSplit ? 'bg-emerald-500/20' : 'hover:bg-white/5'
+                    }`}
+                  >
+                    <div
+                      className={`inline-flex items-center gap-1 rounded-full px-3 py-0.5 transition ${
+                        isDraggingSplit
+                          ? 'bg-emerald-500 text-slate-950'
+                          : 'bg-slate-700/70 text-slate-300 group-hover:bg-emerald-500/80 group-hover:text-slate-950'
+                      }`}
+                    >
+                      <GripHorizontal className="h-3 w-3" />
+                    </div>
                   </div>
                 )}
 
@@ -858,7 +943,7 @@ export const CodingSolvePage: React.FC = () => {
                         ? 'shrink-0'
                         : maximizedPane === 'console' || editorCollapsed
                         ? 'flex-1 min-h-[380px]'
-                        : 'flex-1 min-h-[240px]'
+                        : 'flex-1 min-h-[76px]'
                     }`}
                   >
                     {/* Console Tab Bar */}
@@ -1095,9 +1180,29 @@ export const CodingSolvePage: React.FC = () => {
 
                         {/* TAB 4: TEST RESULTS */}
                         {bottomTab === 'testResults' && (
-                          !activeResult ? (
+                          runningMode !== null ? (
+                            <div className={`flex flex-col items-center justify-center gap-2 rounded-lg border py-8 ${codeBoxBg}`}>
+                              <Loader2 className="h-5 w-5 animate-spin text-emerald-400" />
+                              <p className="font-mono text-xs font-semibold text-emerald-300">
+                                {runningMode === 'submit'
+                                  ? 'Compiling & evaluating against sample + hidden test cases...'
+                                  : runningMode === 'custom'
+                                  ? 'Compiling & executing custom input...'
+                                  : 'Compiling updated code & running sample test cases...'}
+                              </p>
+                            </div>
+                          ) : error && !activeResult ? (
+                            <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200">
+                              <div className="flex items-center gap-2 font-semibold">
+                                <AlertCircle className="h-4 w-4 shrink-0" />
+                                <span>Execution Error</span>
+                              </div>
+                              <p className="mt-1 font-mono">{error}</p>
+                            </div>
+                          ) : !activeResult ? (
                             <p className="py-6 text-center text-xs text-slate-400">
-                              Click <strong>Run</strong> to test sample cases (or Custom Input), or{' '}
+                              Click <strong>Run</strong> to test sample cases (or{' '}
+                              <strong>Run Custom Case</strong> inside Custom Cases), or{' '}
                               <strong>Submit</strong> to evaluate hidden test cases.
                             </p>
                           ) : (
@@ -1122,6 +1227,11 @@ export const CodingSolvePage: React.FC = () => {
                                   {activeResult.submissionMode === 'RUN' && (
                                     <span className="rounded border border-borderSubtle bg-white/5 px-2 py-0.5 font-mono text-[10px] text-slate-300">
                                       Not Saved to History
+                                    </span>
+                                  )}
+                                  {runSequence > 0 && lastEvaluatedAt && (
+                                    <span className="font-mono text-[10px] text-slate-400">
+                                      Run #{runSequence} · {lastEvaluatedAt}
                                     </span>
                                   )}
                                 </div>

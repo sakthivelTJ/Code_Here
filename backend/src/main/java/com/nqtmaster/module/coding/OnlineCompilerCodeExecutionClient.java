@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClient;
 
 import java.util.LinkedHashMap;
@@ -42,20 +43,12 @@ public class OnlineCompilerCodeExecutionClient {
 
         var cfg = appProperties.getCoding().getOnlineCompiler();
         try {
-            RestClient client = restClientBuilder.build();
-
             Map<String, Object> payload = new LinkedHashMap<>();
             payload.put("compiler", mapCompiler(request.language()));
             payload.put("code", request.sourceCode() != null ? request.sourceCode() : "");
             payload.put("input", request.stdin() != null ? request.stdin() : "");
 
-            JsonNode res = client.post()
-                    .uri(cfg.getApiUrl().trim())
-                    .header("Authorization", cfg.getApiKey().trim())
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(payload)
-                    .retrieve()
-                    .body(JsonNode.class);
+            JsonNode res = postWithThrottleRetry(cfg.getApiUrl().trim(), cfg.getApiKey().trim(), payload);
 
             if (res == null) {
                 return unavailable("Empty response from OnlineCompiler sandbox.");
@@ -120,6 +113,35 @@ public class OnlineCompilerCodeExecutionClient {
             log.warn("OnlineCompiler execution request failed: {}", ex.getMessage());
             return unavailable("Unable to reach OnlineCompiler sandbox: " + ex.getMessage());
         }
+    }
+
+    private JsonNode postWithThrottleRetry(String apiUrl, String apiKey, Map<String, Object> payload) {
+        RestClient client = restClientBuilder.build();
+        int maxAttempts = 2;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                return client.post()
+                        .uri(apiUrl)
+                        .header("Authorization", apiKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(payload)
+                        .retrieve()
+                        .body(JsonNode.class);
+            } catch (HttpStatusCodeException ex) {
+                int code = ex.getStatusCode().value();
+                if ((code == 429 || code == 503) && attempt < maxAttempts) {
+                    try {
+                        Thread.sleep(650L);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        throw ex;
+                    }
+                    continue;
+                }
+                throw ex;
+            }
+        }
+        return null;
     }
 
     static String mapCompiler(CodingLanguage language) {
