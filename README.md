@@ -1,6 +1,8 @@
-# NQT MASTER — AI-Powered Placement Examination Platform
+# Code_Here (NQT MASTER) — AI-Powered Placement Examination Platform
 
-**Current Stage:** All 8 Phases Complete — Production-Ready NQT MASTER Platform (Auth, Question Bank, Quant Generators, Exam Engine, Monaco + Judge0, Gemini AI + 10-Step Validator, Recharts Analytics + Adaptive/Weakness, Admin Governance + Docker)
+**Live Application:** [https://codehere-production.up.railway.app/](https://codehere-production.up.railway.app/)
+
+**Current Stage:** All 8 Phases Complete — Production-Ready Code_Here Platform (Auth, Question Bank, Quant Generators, Exam Engine, Monaco + OnlineCompiler/Judge0, Gemini/OpenAI Pattern-Guided AI + 10-Step Validator, Recharts Analytics + Adaptive/Weakness, Admin Governance + Docker)
 
 > Practice exam formats in NQT MASTER are configurable preparation models inspired by TCS NQT hiring patterns and are not affiliated with or guaranteed to match official company hiring drives.
 
@@ -170,6 +172,8 @@ docker compose -f docker-compose.judge0.yml up -d
 ```
 
 ## 7. Railway Deployment
+**Visit Live App:** [https://codehere-production.up.railway.app/](https://codehere-production.up.railway.app/)
+
 See [docs/RAILWAY_DEPLOY.md](docs/RAILWAY_DEPLOY.md) for step-by-step instructions to deploy MySQL + Backend + Frontend on Railway.
 
 ---
