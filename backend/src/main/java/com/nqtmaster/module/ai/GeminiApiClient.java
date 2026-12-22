@@ -185,7 +185,7 @@ public class GeminiApiClient {
             List<String> candidates = discoverCandidateModels(apiKey, initialModel);
             int tried = 0;
             for (String candidate : candidates) {
-                if (tried >= 2) break;
+                if (tried >= 3) break;
                 tried++;
                 try {
                     String text = invokeModelWithRetry(candidate, apiKey, promptText, 1);
@@ -228,12 +228,17 @@ public class GeminiApiClient {
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             Map<String, Object> body = buildRequestBody(promptText, modelId, allowThinkingConfig);
             try {
-                JsonNode response = restClient.post()
+                String rawBody = restClient.post()
                         .uri(uri)
                         .contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_JSON)
                         .body(body)
                         .retrieve()
-                        .body(JsonNode.class);
+                        .body(String.class);
+
+                JsonNode response = (rawBody != null && !rawBody.isBlank())
+                        ? lenientObjectMapper.readTree(rawBody)
+                        : null;
 
                 String text = response != null
                         ? response.path("candidates").path(0).path("content").path("parts").path(0).path("text").asText("")
@@ -245,7 +250,8 @@ public class GeminiApiClient {
             } catch (HttpStatusCodeException ex) {
                 int code = ex.getStatusCode().value();
                 String detail = extractGeminiErrorMessage(ex.getResponseBodyAsString());
-                if (code == 400 && allowThinkingConfig && detail != null && detail.toLowerCase().contains("thinking")) {
+                if (code == 400 && allowThinkingConfig && detail != null
+                        && (detail.toLowerCase().contains("thinking") || detail.toLowerCase().contains("generation_config"))) {
                     allowThinkingConfig = false;
                     attempt--;
                     continue;
@@ -288,10 +294,12 @@ public class GeminiApiClient {
     private List<String> discoverCandidateModels(String apiKey, String failedModel) {
         Set<String> ordered = new LinkedHashSet<>();
         try {
-            JsonNode listRes = restClient.get()
+            String rawList = restClient.get()
                     .uri("/v1beta/models?key=" + apiKey)
+                    .accept(MediaType.APPLICATION_JSON)
                     .retrieve()
-                    .body(JsonNode.class);
+                    .body(String.class);
+            JsonNode listRes = (rawList != null && !rawList.isBlank()) ? lenientObjectMapper.readTree(rawList) : null;
 
             if (listRes != null && listRes.has("models") && listRes.get("models").isArray()) {
                 List<String> compatible = new ArrayList<>();
@@ -312,7 +320,7 @@ public class GeminiApiClient {
             log.warn("Unable to list Gemini models dynamically: {}", ex.getMessage());
         }
 
-        for (String fallback : List.of("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-flash-latest")) {
+        for (String fallback : List.of("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-flash-latest", "gemini-2.5-flash")) {
             if (!fallback.equals(failedModel)) {
                 ordered.add(fallback);
             }
@@ -343,18 +351,19 @@ public class GeminiApiClient {
 
     private static int modelPriority(String id) {
         String lower = id.toLowerCase();
-        if (lower.equals("gemini-2.5-flash")) return 0;
-        if (lower.equals("gemini-2.5-flash-lite")) return 1;
-        if (lower.equals("gemini-2.0-flash")) return 2;
-        if (lower.equals("gemini-flash-latest")) return 3;
-        if (lower.contains("2.5") && lower.contains("flash")) return 4;
-        if (lower.contains("flash")) return 5;
-        if (lower.contains("pro")) return 6;
+        if (lower.equals("gemini-3.5-flash-lite")) return 0;
+        if (lower.equals("gemini-3.5-flash")) return 1;
+        if (lower.contains("3.5") && lower.contains("flash")) return 2;
+        if (lower.contains("3.") && lower.contains("flash")) return 3;
+        if (lower.equals("gemini-flash-latest")) return 4;
+        if (lower.contains("2.5") && lower.contains("flash")) return 5;
+        if (lower.contains("flash")) return 6;
+        if (lower.contains("pro")) return 7;
         return 10;
     }
 
     private static String normalizeModelId(String raw) {
-        if (raw == null || raw.isBlank()) return "gemini-2.5-flash";
+        if (raw == null || raw.isBlank()) return "gemini-3.5-flash-lite";
         String trimmed = raw.trim();
         return trimmed.startsWith("models/") ? trimmed.substring("models/".length()) : trimmed;
     }
