@@ -128,4 +128,44 @@ class GeminiApiClientUnitTest {
         assertThat(problem.title()).isEqualTo("Two Sum Variations");
         server.verify();
     }
+
+    @Test
+    void stripsThinkingConfigAutomaticallyIfModelRejectsItWith400() {
+        AppProperties props = new AppProperties();
+        props.getAi().getGemini().setEnabled(true);
+        props.getAi().getGemini().setApiKey("test-gemini-key");
+        props.getAi().getGemini().setModel("gemini-2.5-flash");
+
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+
+        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=test-gemini-key"))
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST)
+                        .body("{\"error\":{\"message\":\"Unknown name \\\"thinkingConfig\\\" at 'generation_config'\"}}"));
+
+        String candidatePayload = """
+                {
+                  "candidates": [
+                    {
+                      "content": {
+                        "parts": [
+                          {
+                            "text": "{\\"title\\":\\"Fast Prefix Array\\",\\"subtopic\\":\\"Arrays\\",\\"problemStatement\\":\\"Compute sums\\",\\"inputFormat\\":\\"N\\",\\"outputFormat\\":\\"Int\\",\\"constraintsText\\":\\"1<=N<=1000\\",\\"sampleExplanation\\":\\"Loop\\",\\"expectedComplexity\\":\\"O(N)\\",\\"starterCodeJava\\":\\"class Main{}\\",\\"starterCodePython\\":\\"print(1)\\",\\"starterCodeCpp\\":\\"int main(){}\\",\\"referenceSolutionJava\\":\\"class Main{}\\",\\"sampleCases\\":[{\\"inputData\\":\\"1\\",\\"expectedOutput\\":\\"1\\",\\"edgeCaseTag\\":\\"sample\\"}],\\"hiddenCases\\":[{\\"inputData\\":\\"2\\",\\"expectedOutput\\":\\"2\\",\\"edgeCaseTag\\":\\"hidden\\"}]}"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+                """;
+        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=test-gemini-key"))
+                .andRespond(withSuccess(candidatePayload, MediaType.APPLICATION_JSON));
+
+        GeminiApiClient client = new GeminiApiClient(props, new ObjectMapper(), builder);
+        AiProviderClient.GeneratedCodingProblem problem =
+                client.generateCodingProblem("Arrays", DifficultyLevel.EASY);
+
+        assertThat(problem.title()).isEqualTo("Fast Prefix Array");
+        server.verify();
+    }
 }

@@ -1,5 +1,6 @@
 package com.nqtmaster.module.ai;
 
+import com.fasterxml.jackson.core.json.JsonReadFeature;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -14,6 +15,7 @@ import org.springframework.web.client.RestClient;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -29,12 +31,15 @@ public class GeminiApiClient {
 
     private final AppProperties appProperties;
     private final ObjectMapper objectMapper;
+    private final ObjectMapper lenientObjectMapper;
     private final RestClient restClient;
     private final AtomicReference<String> resolvedModel = new AtomicReference<>();
 
     public GeminiApiClient(AppProperties appProperties, ObjectMapper objectMapper, RestClient.Builder builder) {
         this.appProperties = appProperties;
         this.objectMapper = objectMapper;
+        this.lenientObjectMapper = objectMapper.copy()
+                .configure(JsonReadFeature.ALLOW_UNESCAPED_CONTROL_CHARS.mappedFeature(), true);
         this.restClient = builder.baseUrl(GEMINI_BASE_URL).build();
     }
 
@@ -71,7 +76,7 @@ public class GeminiApiClient {
 
         String rawJson = callGeminiWithRetry(systemPrompt);
         try {
-            return objectMapper.readValue(cleanJsonFence(rawJson), new TypeReference<>() {});
+            return lenientObjectMapper.readValue(cleanJsonFence(rawJson), new TypeReference<>() {});
         } catch (Exception ex) {
             throw new IllegalStateException("Failed to parse Gemini batch JSON response: " + ex.getMessage(), ex);
         }
@@ -94,7 +99,7 @@ public class GeminiApiClient {
 
         String rawJson = callGeminiWithRetry(solverPrompt);
         try {
-            return objectMapper.readValue(cleanJsonFence(rawJson), AiProviderClient.IndependentSolution.class);
+            return lenientObjectMapper.readValue(cleanJsonFence(rawJson), AiProviderClient.IndependentSolution.class);
         } catch (Exception ex) {
             throw new IllegalStateException("Failed to parse Gemini independent verification JSON: " + ex.getMessage(), ex);
         }
@@ -111,7 +116,7 @@ public class GeminiApiClient {
 
         String rawJson = callGeminiWithRetry(prompt);
         try {
-            return objectMapper.readValue(cleanJsonFence(rawJson), AiProviderClient.ExplanationDraft.class);
+            return lenientObjectMapper.readValue(cleanJsonFence(rawJson), AiProviderClient.ExplanationDraft.class);
         } catch (Exception ex) {
             throw new IllegalStateException("Failed to parse Gemini explanation JSON: " + ex.getMessage(), ex);
         }
@@ -148,14 +153,14 @@ public class GeminiApiClient {
                 }
 
                 Rules:
-                - Include 2 sampleCases and 3 hiddenCases.
-                - Ensure every expectedOutput matches the exact stdout for its inputData.
+                - Include 2 sampleCases and 3 hiddenCases with concise inputs and exact stdout expectedOutputs.
+                - Keep problemStatement concise (under 180 words) and starterCode fields brief (minimal stdin stubs).
                 - Use standard stdin/stdout only (no file I/O).
                 """.formatted(seedTag, topic, difficulty.name(), topic);
 
         String rawJson = callGeminiWithRetry(prompt);
         try {
-            return objectMapper.readValue(cleanJsonFence(rawJson), AiProviderClient.GeneratedCodingProblem.class);
+            return lenientObjectMapper.readValue(cleanJsonFence(rawJson), AiProviderClient.GeneratedCodingProblem.class);
         } catch (Exception ex) {
             throw new IllegalStateException("Failed to parse Gemini coding problem JSON: " + ex.getMessage(), ex);
         }
@@ -171,19 +176,11 @@ public class GeminiApiClient {
         String configuredModel = normalizeModelId(cfg.getModel());
         String initialModel = resolvedModel.get() != null ? resolvedModel.get() : configuredModel;
 
-        Map<String, Object> body = Map.of(
-                "contents", List.of(Map.of("parts", List.of(Map.of("text", promptText)))),
-                "generationConfig", Map.of(
-                        "temperature", 0.4,
-                        "responseMimeType", "application/json"
-                )
-        );
-
         try {
-            return invokeModelWithRetry(initialModel, apiKey, body, 1);
+            return invokeModelWithRetry(initialModel, apiKey, promptText, 1);
         } catch (ModelFailoverException firstFail) {
             log.warn("Gemini model '{}' failed ({}); trying alternative models.", initialModel, firstFail.statusCode);
-            if (firstFail.statusCode == 404) {
+            if (firstFail.statusCode == 404 || firstFail.statusCode == 504) {
                 resolvedModel.compareAndSet(initialModel, null);
             }
 
@@ -191,11 +188,11 @@ public class GeminiApiClient {
             ModelFailoverException lastFail = firstFail;
             int tried = 0;
             for (String candidate : candidates) {
-                if (tried >= 3) break;
+                if (tried >= 2) break;
                 tried++;
                 try {
-                    String text = invokeModelWithRetry(candidate, apiKey, body, 1);
-                    if (firstFail.statusCode == 404) {
+                    String text = invokeModelWithRetry(candidate, apiKey, promptText, 1);
+                    if (firstFail.statusCode == 404 || firstFail.statusCode == 504) {
                         resolvedModel.set(candidate);
                     }
                     log.info("Gemini failover succeeded with model: {}", candidate);
@@ -208,10 +205,31 @@ public class GeminiApiClient {
         }
     }
 
-    private String invokeModelWithRetry(String modelId, String apiKey, Map<String, Object> body, int maxAttempts) {
+    private Map<String, Object> buildRequestBody(String promptText, String modelId, boolean allowThinkingConfig) {
+        Map<String, Object> genConfig = new LinkedHashMap<>();
+        genConfig.put("temperature", 0.4);
+        genConfig.put("responseMimeType", "application/json");
+        genConfig.put("maxOutputTokens", 2400);
+
+        // Disable Gemini 2.5 thinking overhead on Flash models so JSON responses finish in a few seconds.
+        String lower = modelId.toLowerCase();
+        if (allowThinkingConfig && lower.contains("2.5") && !lower.contains("pro")) {
+            genConfig.put("thinkingConfig", Map.of("thinkingBudget", 0));
+        }
+
+        return Map.of(
+                "contents", List.of(Map.of("parts", List.of(Map.of("text", promptText)))),
+                "generationConfig", genConfig
+        );
+    }
+
+    private String invokeModelWithRetry(String modelId, String apiKey, String promptText, int maxAttempts) {
         String uri = "/v1beta/models/" + modelId + ":generateContent?key=" + apiKey;
         long backoffMs = 500L;
+        boolean allowThinkingConfig = true;
+
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            Map<String, Object> body = buildRequestBody(promptText, modelId, allowThinkingConfig);
             try {
                 JsonNode response = restClient.post()
                         .uri(uri)
@@ -230,6 +248,11 @@ public class GeminiApiClient {
             } catch (HttpStatusCodeException ex) {
                 int code = ex.getStatusCode().value();
                 String detail = extractGeminiErrorMessage(ex.getResponseBodyAsString());
+                if (code == 400 && allowThinkingConfig && detail != null && detail.toLowerCase().contains("thinking")) {
+                    allowThinkingConfig = false;
+                    attempt--;
+                    continue;
+                }
                 if (code == 404) {
                     throw new ModelFailoverException(
                             404,
@@ -258,8 +281,8 @@ public class GeminiApiClient {
                     backoffMs *= 2;
                     continue;
                 }
-                log.warn("Gemini call failed after {} attempts: {}", maxAttempts, ex.getMessage());
-                throw new IllegalStateException("Gemini API unavailable: " + ex.getMessage(), ex);
+                log.warn("Gemini call failed on model '{}': {}", modelId, ex.getMessage());
+                throw new ModelFailoverException(504, "Gemini API request timed out or unavailable: " + ex.getMessage());
             }
         }
         throw new IllegalStateException("Gemini call exhausted retries.");
@@ -292,7 +315,7 @@ public class GeminiApiClient {
             log.warn("Unable to list Gemini models dynamically: {}", ex.getMessage());
         }
 
-        for (String fallback : List.of("gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-flash-latest")) {
+        for (String fallback : List.of("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-flash-latest")) {
             if (!fallback.equals(failedModel)) {
                 ordered.add(fallback);
             }
@@ -323,10 +346,10 @@ public class GeminiApiClient {
 
     private static int modelPriority(String id) {
         String lower = id.toLowerCase();
-        if (lower.equals("gemini-3.8-flash")) return 0;
-        if (lower.equals("gemini-3.5-flash-lite")) return 1;
-        if (lower.equals("gemini-flash-latest")) return 2;
-        if (lower.contains("3.") && lower.contains("flash")) return 3;
+        if (lower.equals("gemini-2.5-flash")) return 0;
+        if (lower.equals("gemini-2.5-flash-lite")) return 1;
+        if (lower.equals("gemini-2.0-flash")) return 2;
+        if (lower.equals("gemini-flash-latest")) return 3;
         if (lower.contains("2.5") && lower.contains("flash")) return 4;
         if (lower.contains("flash")) return 5;
         if (lower.contains("pro")) return 6;
@@ -334,7 +357,7 @@ public class GeminiApiClient {
     }
 
     private static String normalizeModelId(String raw) {
-        if (raw == null || raw.isBlank()) return "gemini-3.8-flash";
+        if (raw == null || raw.isBlank()) return "gemini-2.5-flash";
         String trimmed = raw.trim();
         return trimmed.startsWith("models/") ? trimmed.substring("models/".length()) : trimmed;
     }

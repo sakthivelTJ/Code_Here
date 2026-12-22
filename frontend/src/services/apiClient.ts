@@ -88,6 +88,11 @@ export function extractApiError(err: unknown): ApiErrorPayload {
         message: 'Unable to reach the backend server. Ensure Spring Boot is running on port 8080.',
       };
     }
+    if (err.code === 'ECONNABORTED') {
+      return {
+        message: 'Request timed out waiting for the AI/execution server. Please try again.',
+      };
+    }
     return { message: err.message || 'Request failed.' };
   }
   return { message: 'An unexpected error occurred.' };

@@ -14,7 +14,7 @@ import com.nqtmaster.module.user.User;
 import com.nqtmaster.module.user.UserRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -37,6 +37,7 @@ public class CodingGenerationService {
     private final QuestionGenerationLogRepository generationLogRepository;
     private final SystemSettingRepository settingRepository;
     private final UserRepository userRepository;
+    private final TransactionTemplate transactionTemplate;
 
     public CodingGenerationService(
             AiProviderClient aiProviderClient,
@@ -46,7 +47,8 @@ public class CodingGenerationService {
             CodingProblemRepository codingProblemRepository,
             QuestionGenerationLogRepository generationLogRepository,
             SystemSettingRepository settingRepository,
-            UserRepository userRepository
+            UserRepository userRepository,
+            TransactionTemplate transactionTemplate
     ) {
         this.aiProviderClient = aiProviderClient;
         this.categoryRepository = categoryRepository;
@@ -56,9 +58,9 @@ public class CodingGenerationService {
         this.generationLogRepository = generationLogRepository;
         this.settingRepository = settingRepository;
         this.userRepository = userRepository;
+        this.transactionTemplate = transactionTemplate;
     }
 
-    @Transactional
     public CodingProblemResponse generateForTopicAndDifficulty(
             GenerateCodingProblemRequest req,
             String userEmail
@@ -73,17 +75,18 @@ public class CodingGenerationService {
             );
         }
 
-        resetDailyQuotaIfNeeded();
-        int dailyLimit = getIntSetting("daily_gemini_request_limit", 100);
-        int usedToday = getIntSetting("gemini_requests_today", 0);
-        if (usedToday >= dailyLimit) {
-            throw new ApiException(
-                    HttpStatus.TOO_MANY_REQUESTS,
-                    "Daily Gemini API request limit reached (" + dailyLimit + ")."
-            );
-        }
-
-        User requester = userRepository.findByEmailIgnoreCase(userEmail).orElse(null);
+        User requester = transactionTemplate.execute(status -> {
+            resetDailyQuotaIfNeeded();
+            int dailyLimit = getIntSetting("daily_gemini_request_limit", 100);
+            int usedToday = getIntSetting("gemini_requests_today", 0);
+            if (usedToday >= dailyLimit) {
+                throw new ApiException(
+                        HttpStatus.TOO_MANY_REQUESTS,
+                        "Daily Gemini API request limit reached (" + dailyLimit + ")."
+                );
+            }
+            return userRepository.findByEmailIgnoreCase(userEmail).orElse(null);
+        });
 
         QuestionGenerationLog genLog = new QuestionGenerationLog();
         genLog.setRequestedBy(requester);
@@ -97,21 +100,36 @@ public class CodingGenerationService {
         AiProviderClient.GeneratedCodingProblem generated;
         try {
             generated = aiProviderClient.generateCodingProblem(topic, difficulty);
-            incrementSettingCounter("gemini_requests_today", 1);
             validateGenerated(generated);
         } catch (ApiException ex) {
             throw ex;
         } catch (Exception ex) {
-            genLog.setStatus(GenerationLogStatus.FAILED);
-            genLog.setApiCallsUsed(1);
-            genLog.setRejectedCount(1);
-            genLog.setErrorMessage(truncate(ex.getMessage(), 500));
-            generationLogRepository.save(genLog);
+            transactionTemplate.executeWithoutResult(status -> {
+                genLog.setStatus(GenerationLogStatus.FAILED);
+                genLog.setApiCallsUsed(1);
+                genLog.setRejectedCount(1);
+                genLog.setErrorMessage(truncate(ex.getMessage(), 500));
+                generationLogRepository.save(genLog);
+            });
             throw new ApiException(
                     HttpStatus.BAD_GATEWAY,
                     "Failed to generate coding problem with Gemini AI (" + aiProviderClient.providerName() + "): " + ex.getMessage()
             );
         }
+
+        return transactionTemplate.execute(status -> {
+            incrementSettingCounter("gemini_requests_today", 1);
+            return persistGeneratedProblem(topic, difficulty, requester, genLog, generated);
+        });
+    }
+
+    private CodingProblemResponse persistGeneratedProblem(
+            String topic,
+            DifficultyLevel difficulty,
+            User requester,
+            QuestionGenerationLog genLog,
+            AiProviderClient.GeneratedCodingProblem generated
+    ) {
 
         String subtopic = notBlankOr(generated.subtopic(), topic);
         QuestionCategory category = categoryRepository
