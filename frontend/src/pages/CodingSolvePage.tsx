@@ -1150,13 +1150,6 @@ export const CodingSolvePage: React.FC = () => {
                                 </pre>
                               )}
 
-                              {activeResult.feedbackSummary && (
-                                <div className="flex items-start gap-2 rounded-lg border border-indigo-500/30 bg-indigo-500/10 p-2.5 text-indigo-200">
-                                  <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-indigo-400" />
-                                  <p className="leading-relaxed">{activeResult.feedbackSummary}</p>
-                                </div>
-                              )}
-
                               {/* Case Result Pills */}
                               {activeResult.testResults.length > 0 && (
                                 <>
@@ -1197,27 +1190,25 @@ export const CodingSolvePage: React.FC = () => {
                                             </pre>
                                           </div>
                                         )}
-                                        <div className="grid gap-2.5 sm:grid-cols-2">
-                                          <div>
-                                            <p className="mb-1 text-[10px] font-semibold uppercase text-slate-400">
-                                              Your Output
-                                            </p>
-                                            <pre
-                                              className={`whitespace-pre-wrap rounded-lg border px-3 py-2 font-mono text-xs ${codeBoxBg}`}
-                                            >
-                                              {activeTestCaseOutcome.actualOutput || '(empty)'}
-                                            </pre>
-                                          </div>
-                                          <div>
-                                            <p className="mb-1 text-[10px] font-semibold uppercase text-slate-400">
-                                              Expected Output
-                                            </p>
-                                            <pre
-                                              className={`whitespace-pre-wrap rounded-lg border px-3 py-2 font-mono text-xs ${codeBoxBg}`}
-                                            >
-                                              {activeTestCaseOutcome.expectedOutput ?? ''}
-                                            </pre>
-                                          </div>
+                                        <div>
+                                          <p className="mb-1 text-[10px] font-semibold uppercase text-slate-400">
+                                            Expected Output
+                                          </p>
+                                          <pre
+                                            className={`whitespace-pre-wrap rounded-lg border px-3 py-2 font-mono text-xs ${codeBoxBg}`}
+                                          >
+                                            {activeTestCaseOutcome.expectedOutput ?? ''}
+                                          </pre>
+                                        </div>
+                                        <div>
+                                          <p className="mb-1 text-[10px] font-semibold uppercase text-slate-400">
+                                            Your Output
+                                          </p>
+                                          <pre
+                                            className={`whitespace-pre-wrap rounded-lg border px-3 py-2 font-mono text-xs ${codeBoxBg}`}
+                                          >
+                                            {activeTestCaseOutcome.actualOutput || '(empty)'}
+                                          </pre>
                                         </div>
                                         {activeTestCaseOutcome.errorMessage && (
                                           <pre className="whitespace-pre-wrap rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-2 font-mono text-[11px] text-rose-200">
