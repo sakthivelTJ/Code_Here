@@ -40,11 +40,17 @@ public record CodingSubmissionResponse(
     }
 
     public static CodingSubmissionResponse from(CodingSubmission sub, List<CodingTestResult> results) {
+        boolean revealHidden = sub.getSubmissionMode() == SubmissionMode.SUBMIT
+                && sub.getVerdict() == CodingVerdict.ACCEPTED
+                && sub.getTotalCases() > 0
+                && sub.getPassedCases() == sub.getTotalCases();
+
         List<TestCaseOutcomeDto> dtos = new java.util.ArrayList<>();
         for (int i = 0; i < results.size(); i++) {
             CodingTestResult r = results.get(i);
             boolean sample = r.isSample();
-            // Strictly mask hidden test case inputs, expected outputs, actual outputs, and errors
+            boolean exposeDetails = sample || revealHidden;
+            // Strictly mask hidden test case I/O unless SUBMIT passes all test cases (ACCEPTED)
             dtos.add(new TestCaseOutcomeDto(
                     i + 1,
                     sample,
@@ -52,10 +58,10 @@ public record CodingSubmissionResponse(
                     r.getStatusLabel(),
                     r.getRuntimeMs(),
                     r.getMemoryKb(),
-                    sample ? r.getTestCase().getInputData() : null,
-                    sample ? r.getTestCase().getExpectedOutput() : null,
-                    sample ? r.getActualOutput() : null,
-                    sample ? r.getErrorMessage() : null
+                    exposeDetails ? r.getTestCase().getInputData() : null,
+                    exposeDetails ? r.getTestCase().getExpectedOutput() : null,
+                    exposeDetails ? r.getActualOutput() : null,
+                    exposeDetails ? r.getErrorMessage() : null
             ));
         }
 

@@ -166,7 +166,11 @@ class CodingIntegrationTest {
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.verdict").value("ACCEPTED"))
-                .andExpect(jsonPath("$.scoreAwarded").value(25.0));
+                .andExpect(jsonPath("$.scoreAwarded").value(25.0))
+                .andExpect(jsonPath("$.testResults[1].sample").value(false))
+                .andExpect(jsonPath("$.testResults[1].inputData").isNotEmpty())
+                .andExpect(jsonPath("$.testResults[1].expectedOutput").value("6"))
+                .andExpect(jsonPath("$.testResults[1].actualOutput").value("6"));
 
         // Verify RUN did not pollute submission history (only 1 SUBMIT entry should exist)
         mockMvc.perform(get("/api/coding/problems/" + problemId + "/submissions")

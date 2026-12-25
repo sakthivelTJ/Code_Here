@@ -31,6 +31,7 @@ import {
   Sparkles,
   Sun,
   Terminal,
+  Unlock,
   XCircle,
 } from 'lucide-react';
 import { Navbar } from '../components/Navbar';
@@ -1264,30 +1265,50 @@ export const CodingSolvePage: React.FC = () => {
                               {activeResult.testResults.length > 0 && (
                                 <>
                                   <div className="flex flex-wrap gap-2">
-                                    {activeResult.testResults.map((tc, idx) => (
-                                      <button
-                                        key={tc.caseNumber}
-                                        type="button"
-                                        onClick={() => setSelectedResultIdx(idx)}
-                                        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-[11px] font-semibold transition ${
-                                          selectedResultIdx === idx
-                                            ? 'ring-2 ring-white/25'
-                                            : ''
-                                        } ${
-                                          tc.passed
-                                            ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                                            : 'border-rose-500/40 bg-rose-500/15 text-rose-300'
-                                        }`}
-                                      >
-                                        {!tc.sample && <Lock className="h-3 w-3" />}
-                                        {tc.sample ? `Case ${tc.caseNumber}` : `Hidden ${tc.caseNumber}`}
-                                      </button>
-                                    ))}
+                                    {activeResult.testResults.map((tc, idx) => {
+                                      const hiddenUnlocked =
+                                        !tc.sample && (tc.inputData !== null || tc.expectedOutput !== null);
+                                      return (
+                                        <button
+                                          key={tc.caseNumber}
+                                          type="button"
+                                          onClick={() => setSelectedResultIdx(idx)}
+                                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-[11px] font-semibold transition ${
+                                            selectedResultIdx === idx
+                                              ? 'ring-2 ring-white/25'
+                                              : ''
+                                          } ${
+                                            tc.passed
+                                              ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                                              : 'border-rose-500/40 bg-rose-500/15 text-rose-300'
+                                          }`}
+                                        >
+                                          {!tc.sample &&
+                                            (hiddenUnlocked ? (
+                                              <Unlock className="h-3 w-3 text-emerald-300" />
+                                            ) : (
+                                              <Lock className="h-3 w-3" />
+                                            ))}
+                                          {tc.sample ? `Case ${tc.caseNumber}` : `Hidden ${tc.caseNumber}`}
+                                        </button>
+                                      );
+                                    })}
                                   </div>
 
-                                  {activeTestCaseOutcome && (
-                                    activeTestCaseOutcome.sample ? (
+                                  {activeTestCaseOutcome && (() => {
+                                    const canRevealDetails =
+                                      activeTestCaseOutcome.sample ||
+                                      activeTestCaseOutcome.inputData !== null ||
+                                      activeTestCaseOutcome.expectedOutput !== null;
+
+                                    return canRevealDetails ? (
                                       <div className="space-y-2.5">
+                                        {!activeTestCaseOutcome.sample && (
+                                          <div className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 font-mono text-[11px] text-emerald-300">
+                                            <Unlock className="h-3.5 w-3.5" />
+                                            Hidden Case #{activeTestCaseOutcome.caseNumber} Unlocked (All Test Cases Passed)
+                                          </div>
+                                        )}
                                         {activeTestCaseOutcome.inputData !== null && (
                                           <div>
                                             <p className="mb-1 text-[10px] font-semibold uppercase text-slate-400">
@@ -1335,9 +1356,12 @@ export const CodingSolvePage: React.FC = () => {
                                           {activeTestCaseOutcome.runtimeMs !== null &&
                                             ` (${activeTestCaseOutcome.runtimeMs}ms)`}
                                         </span>
+                                        <p className="mt-1.5 text-[11px] text-slate-400">
+                                          Hidden inputs and outputs remain locked until all test cases pass on Submit.
+                                        </p>
                                       </div>
-                                    )
-                                  )}
+                                    );
+                                  })()}
                                 </>
                               )}
                             </div>
