@@ -85,7 +85,7 @@ export function extractApiError(err: unknown): ApiErrorPayload {
     }
     if (err.code === 'ERR_NETWORK') {
       return {
-        message: 'Unable to reach the backend server. Ensure Spring Boot is running on port 8080.',
+        message: `Unable to reach the backend server (${appConfig.apiBaseUrl}). Please ensure it is running and reachable.`,
       };
     }
     if (err.code === 'ECONNABORTED') {

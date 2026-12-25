@@ -26,7 +26,6 @@ export const codingService = {
   }): Promise<CodingSubmission> {
     const { data } = await apiClient.post<CodingSubmission>('/coding/run', payload, {
       timeout: 120000,
-      headers: { 'Cache-Control': 'no-store' },
     });
     return data;
   },
@@ -40,7 +39,6 @@ export const codingService = {
   }): Promise<CodingSubmission> {
     const { data } = await apiClient.post<CodingSubmission>('/coding/run-custom', payload, {
       timeout: 120000,
-      headers: { 'Cache-Control': 'no-store' },
     });
     return data;
   },
@@ -53,7 +51,6 @@ export const codingService = {
   }): Promise<CodingSubmission> {
     const { data } = await apiClient.post<CodingSubmission>('/coding/submit', payload, {
       timeout: 120000,
-      headers: { 'Cache-Control': 'no-store' },
     });
     return data;
   },
