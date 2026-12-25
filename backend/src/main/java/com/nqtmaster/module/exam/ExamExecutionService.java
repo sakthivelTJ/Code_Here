@@ -5,9 +5,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nqtmaster.common.exception.ApiException;
 import com.nqtmaster.common.exception.ResourceNotFoundException;
 import com.nqtmaster.module.analytics.AnalyticsService;
+import com.nqtmaster.module.coding.*;
+import com.nqtmaster.module.coding.dto.CodingProblemResponse;
+import com.nqtmaster.module.coding.dto.CodingSubmissionResponse;
 import com.nqtmaster.module.exam.dto.*;
 import com.nqtmaster.module.question.Question;
 import com.nqtmaster.module.question.QuestionRepository;
+import com.nqtmaster.module.question.QuestionType;
 import com.nqtmaster.module.user.User;
 import com.nqtmaster.module.user.UserRepository;
 import org.springframework.http.HttpStatus;
@@ -32,6 +36,9 @@ public class ExamExecutionService {
     private final QuestionRepository questionRepository;
     private final UserRepository userRepository;
     private final AnalyticsService analyticsService;
+    private final CodingProblemRepository codingProblemRepository;
+    private final CodingTestCaseRepository codingTestCaseRepository;
+    private final CodingSubmissionRepository codingSubmissionRepository;
     private final ObjectMapper objectMapper;
 
     public ExamExecutionService(
@@ -42,6 +49,9 @@ public class ExamExecutionService {
             QuestionRepository questionRepository,
             UserRepository userRepository,
             AnalyticsService analyticsService,
+            CodingProblemRepository codingProblemRepository,
+            CodingTestCaseRepository codingTestCaseRepository,
+            CodingSubmissionRepository codingSubmissionRepository,
             ObjectMapper objectMapper
     ) {
         this.attemptRepository = attemptRepository;
@@ -51,6 +61,9 @@ public class ExamExecutionService {
         this.questionRepository = questionRepository;
         this.userRepository = userRepository;
         this.analyticsService = analyticsService;
+        this.codingProblemRepository = codingProblemRepository;
+        this.codingTestCaseRepository = codingTestCaseRepository;
+        this.codingSubmissionRepository = codingSubmissionRepository;
         this.objectMapper = objectMapper;
     }
 
@@ -96,24 +109,46 @@ public class ExamExecutionService {
                 ))
                 .toList();
 
+        Map<Long, CodingSubmission> bestCodingByProblem = bestCodingSubmissionsForAttempt(attempt.getUser().getId(), attemptId);
+
         List<ExamSessionResponse.SessionQuestionDto> questionDtos = eqs.stream()
-                .map(eq -> new ExamSessionResponse.SessionQuestionDto(
-                        eq.getId(),
-                        eq.getQuestion().getId(),
-                        eq.getExamSection() != null ? eq.getExamSection().getSectionOrder() : 1,
-                        eq.getSectionType(),
-                        eq.getQuestion().getCategory().getTopic(),
-                        eq.getQuestion().getCategory().getSubtopic(),
-                        eq.getQuestion().getDifficulty().name(),
-                        eq.getQuestion().getQuestionType().name(),
-                        eq.getQuestion().getSource().getLabel(),
-                        eq.getQuestionOrder(),
-                        eq.getQuestion().getQuestionText(),
-                        eq.getQuestion().getExpectedTimeSeconds(),
-                        eq.getMarks(),
-                        eq.getNegativeMarks(),
-                        parseOptions(eq.getShuffledOptionsJson())
-                ))
+                .map(eq -> {
+                    Question q = eq.getQuestion();
+                    CodingProblemResponse codingProblemDto = null;
+                    CodingSubmissionResponse latestCodingSubDto = null;
+                    if (q.getQuestionType() == QuestionType.CODING) {
+                        CodingProblem cp = codingProblemRepository.findByQuestionId(q.getId()).orElse(null);
+                        if (cp != null) {
+                            List<CodingTestCase> samples = codingTestCaseRepository
+                                    .findByCodingProblemIdAndIsSampleTrueOrderByDisplayOrderAsc(cp.getId());
+                            codingProblemDto = CodingProblemResponse.from(cp, samples);
+                            CodingSubmission bestSub = bestCodingByProblem.get(cp.getId());
+                            if (bestSub != null) {
+                                latestCodingSubDto = CodingSubmissionResponse.from(bestSub, bestSub.getTestResults());
+                            }
+                        }
+                    }
+
+                    return new ExamSessionResponse.SessionQuestionDto(
+                            eq.getId(),
+                            q.getId(),
+                            eq.getExamSection() != null ? eq.getExamSection().getSectionOrder() : 1,
+                            eq.getSectionType(),
+                            q.getCategory().getTopic(),
+                            q.getCategory().getSubtopic(),
+                            q.getDifficulty().name(),
+                            q.getQuestionType().name(),
+                            q.getSource().getLabel(),
+                            eq.getQuestionOrder(),
+                            q.getQuestionText(),
+                            q.getExpectedTimeSeconds(),
+                            eq.getMarks(),
+                            eq.getNegativeMarks(),
+                            parseOptions(eq.getShuffledOptionsJson()),
+                            codingProblemDto,
+                            latestCodingSubDto
+                    );
+                })
                 .toList();
 
         List<ExamSessionResponse.SavedResponseDto> savedDtos = saved.stream()
@@ -308,6 +343,9 @@ public class ExamExecutionService {
             responseByEqId.put(ur.getExamQuestion().getId(), ur);
         }
 
+        Map<Long, CodingSubmission> bestCodingByProblem =
+                bestCodingSubmissionsForAttempt(attempt.getUser().getId(), attempt.getId());
+
         BigDecimal totalScore = BigDecimal.ZERO;
         int attempted = 0;
         int correct = 0;
@@ -321,7 +359,27 @@ public class ExamExecutionService {
             }
 
             Question q = eq.getQuestion();
-            if (ur.getSelectedOptionId() != null) {
+            if (q.getQuestionType() == QuestionType.CODING) {
+                CodingProblem cp = codingProblemRepository.findByQuestionId(q.getId()).orElse(null);
+                CodingSubmission bestSub = cp != null ? bestCodingByProblem.get(cp.getId()) : null;
+                if (bestSub != null) {
+                    attempted++;
+                    boolean isRight = bestSub.getVerdict() == CodingVerdict.ACCEPTED;
+                    BigDecimal awarded = calculateScaledCodingMarks(eq.getMarks(), bestSub);
+                    ur.setIsCorrect(isRight);
+                    ur.setMarksAwarded(awarded);
+                    totalScore = totalScore.add(awarded);
+                    if (isRight) {
+                        correct++;
+                        q.setCorrectCount((q.getCorrectCount() != null ? q.getCorrectCount() : 0L) + 1L);
+                    }
+                    q.setAttemptCount((q.getAttemptCount() != null ? q.getAttemptCount() : 0L) + 1L);
+                    questionRepository.save(q);
+                } else {
+                    ur.setIsCorrect(null);
+                    ur.setMarksAwarded(BigDecimal.ZERO);
+                }
+            } else if (ur.getSelectedOptionId() != null) {
                 attempted++;
                 boolean isRight = Objects.equals(ur.getSelectedOptionId(), eq.getCorrectOptionId());
                 ur.setIsCorrect(isRight);
@@ -374,9 +432,13 @@ public class ExamExecutionService {
         List<ExamResultResponse.QuestionReviewDto> reviews = new ArrayList<>();
 
         for (ExamQuestion eq : examQuestions) {
+            Question q = eq.getQuestion();
             UserResponse ur = responseByEqId.get(eq.getId());
             Long selectedOptId = ur != null ? ur.getSelectedOptionId() : null;
-            boolean isSkipped = selectedOptId == null;
+            boolean isCoding = q.getQuestionType() == QuestionType.CODING;
+            boolean isSkipped = isCoding
+                    ? (ur == null || ur.getIsCorrect() == null)
+                    : (selectedOptId == null);
             boolean isRight = !isSkipped && Boolean.TRUE.equals(ur.getIsCorrect());
             BigDecimal awarded = ur != null ? ur.getMarksAwarded() : BigDecimal.ZERO;
             int timeSpent = ur != null ? ur.getTimeSpentSeconds() : 0;
@@ -388,8 +450,6 @@ public class ExamExecutionService {
                 if (isRight) correct++;
                 else wrong++;
             }
-
-            Question q = eq.getQuestion();
             secMap.computeIfAbsent(eq.getSectionType().name(), BreakdownAccumulator::new)
                     .record(isSkipped, isRight, awarded, eq.getMarks());
             topicMap.computeIfAbsent(q.getCategory().getTopic(), BreakdownAccumulator::new)
@@ -456,6 +516,48 @@ public class ExamExecutionService {
                 proctorDtos,
                 reviews
         );
+    }
+
+    private Map<Long, CodingSubmission> bestCodingSubmissionsForAttempt(Long userId, Long attemptId) {
+        List<CodingSubmission> subs = codingSubmissionRepository
+                .findByUserIdAndAttemptIdAndSubmissionModeOrderBySubmittedAtDesc(
+                        userId, attemptId, SubmissionMode.SUBMIT
+                );
+        Map<Long, CodingSubmission> best = new HashMap<>();
+        for (CodingSubmission s : subs) {
+            Long cpId = s.getCodingProblem().getId();
+            CodingSubmission existing = best.get(cpId);
+            if (existing == null) {
+                best.put(cpId, s);
+            } else {
+                BigDecimal curScore = s.getScoreAwarded() != null ? s.getScoreAwarded() : BigDecimal.ZERO;
+                BigDecimal prevScore = existing.getScoreAwarded() != null ? existing.getScoreAwarded() : BigDecimal.ZERO;
+                if (curScore.compareTo(prevScore) > 0) {
+                    best.put(cpId, s);
+                }
+            }
+        }
+        return best;
+    }
+
+    private BigDecimal calculateScaledCodingMarks(BigDecimal questionMaxMarks, CodingSubmission sub) {
+        if (questionMaxMarks == null || questionMaxMarks.compareTo(BigDecimal.ZERO) <= 0) {
+            return BigDecimal.ZERO;
+        }
+        if (sub.getVerdict() == CodingVerdict.ACCEPTED) {
+            return questionMaxMarks.setScale(2, RoundingMode.HALF_UP);
+        }
+        if (sub.getMaxScore() != null && sub.getMaxScore().compareTo(BigDecimal.ZERO) > 0
+                && sub.getScoreAwarded() != null && sub.getScoreAwarded().compareTo(BigDecimal.ZERO) > 0) {
+            BigDecimal ratio = sub.getScoreAwarded().divide(sub.getMaxScore(), 6, RoundingMode.HALF_UP);
+            return questionMaxMarks.multiply(ratio).min(questionMaxMarks).setScale(2, RoundingMode.HALF_UP);
+        }
+        if (sub.getTotalCases() > 0 && sub.getPassedCases() > 0) {
+            BigDecimal ratio = BigDecimal.valueOf(sub.getPassedCases())
+                    .divide(BigDecimal.valueOf(sub.getTotalCases()), 6, RoundingMode.HALF_UP);
+            return questionMaxMarks.multiply(ratio).min(questionMaxMarks).setScale(2, RoundingMode.HALF_UP);
+        }
+        return BigDecimal.ZERO;
     }
 
     private ExamAttempt loadOwnedAttempt(Long attemptId, String email) {

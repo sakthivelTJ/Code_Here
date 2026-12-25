@@ -13,5 +13,10 @@ public interface CodingSubmissionRepository extends JpaRepository<CodingSubmissi
             Long codingProblemId,
             SubmissionMode submissionMode
     );
+    List<CodingSubmission> findByUserIdAndAttemptIdAndSubmissionModeOrderBySubmittedAtDesc(
+            Long userId,
+            Long attemptId,
+            SubmissionMode submissionMode
+    );
     List<CodingSubmission> findByUserIdOrderBySubmittedAtDesc(Long userId);
 }

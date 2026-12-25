@@ -1,4 +1,5 @@
 import { DifficultyLevel, ExamSection, QuestionType, SourceType } from './question';
+import { CodingProblem, CodingSubmission } from './coding';
 
 export type ExamMode = 'REAL_EXAM' | 'PRACTICE';
 export type DifficultyFilterMode = 'MIXED' | 'EASY' | 'MEDIUM' | 'HARD' | 'EXPERT' | 'CUSTOM';
@@ -72,6 +73,8 @@ export interface ExamQuestionView {
   marks: number;
   negativeMarks: number;
   options: ShuffledOption[];
+  codingProblem?: CodingProblem | null;
+  latestCodingSubmission?: CodingSubmission | null;
 }
 
 export interface ExamAttemptSummary {
@@ -127,6 +130,8 @@ export interface SessionQuestion {
   marks: number;
   negativeMarks: number;
   options: ShuffledOption[];
+  codingProblem?: CodingProblem | null;
+  latestCodingSubmission?: CodingSubmission | null;
 }
 
 export interface SavedResponseItem {

@@ -1,5 +1,7 @@
 package com.nqtmaster.module.exam.dto;
 
+import com.nqtmaster.module.coding.dto.CodingProblemResponse;
+import com.nqtmaster.module.coding.dto.CodingSubmissionResponse;
 import com.nqtmaster.module.exam.AttemptStatus;
 import com.nqtmaster.module.exam.ExamMode;
 import com.nqtmaster.module.question.ExamSection;
@@ -50,7 +52,9 @@ public record ExamSessionResponse(
             Integer expectedTimeSeconds,
             java.math.BigDecimal marks,
             java.math.BigDecimal negativeMarks,
-            List<ShuffledOptionDto> options
+            List<ShuffledOptionDto> options,
+            CodingProblemResponse codingProblem,
+            CodingSubmissionResponse latestCodingSubmission
     ) {
     }
 

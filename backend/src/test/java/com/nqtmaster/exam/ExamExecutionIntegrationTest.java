@@ -2,6 +2,10 @@ package com.nqtmaster.exam;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.nqtmaster.module.coding.CodeExecutionClient;
+import com.nqtmaster.module.coding.CodingLanguage;
+import com.nqtmaster.module.coding.CodingVerdict;
+import com.nqtmaster.module.coding.dto.RunOrSubmitCodeRequest;
 import com.nqtmaster.module.exam.DifficultyFilterMode;
 import com.nqtmaster.module.exam.ExamMode;
 import com.nqtmaster.module.exam.ProctorEventType;
@@ -14,11 +18,14 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -34,6 +41,9 @@ class ExamExecutionIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @MockitoBean
+    private CodeExecutionClient codeExecutionClient;
 
     private String registerAndGetToken(String email) throws Exception {
         String regJson = String.format(
@@ -172,5 +182,62 @@ class ExamExecutionIntegrationTest {
                 .andExpect(jsonPath("$.practiceFeedback").isNotEmpty())
                 .andExpect(jsonPath("$.practiceFeedback.correctOptionId").isNumber())
                 .andExpect(jsonPath("$.practiceFeedback.explanation").isNotEmpty());
+    }
+
+    @Test
+    void examSessionIncludesCodingProblemAndGradesCodingSubmission() throws Exception {
+        String token = registerAndGetToken("runner.coding@example.com");
+
+        GenerateExamRequest genReq = new GenerateExamRequest(
+                "TOPIC_PRACTICE", ExamMode.REAL_EXAM, DifficultyFilterMode.MIXED,
+                null, null, null, null, null,
+                com.nqtmaster.module.question.ExamSection.CODING, null, 1, 777L
+        );
+        MvcResult genRes = mockMvc.perform(post("/api/exams/generate")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(genReq)))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        Long attemptId = objectMapper.readTree(genRes.getResponse().getContentAsString())
+                .get("attempt").get("attemptId").asLong();
+
+        MvcResult startRes = mockMvc.perform(post("/api/exams/" + attemptId + "/start")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.questions", hasSize(1)))
+                .andExpect(jsonPath("$.questions[0].questionType").value("CODING"))
+                .andExpect(jsonPath("$.questions[0].codingProblem").isNotEmpty())
+                .andExpect(jsonPath("$.questions[0].codingProblem.sampleTestCases", hasSize(greaterThanOrEqualTo(1))))
+                .andReturn();
+
+        Long codingProblemId = objectMapper.readTree(startRes.getResponse().getContentAsString())
+                .get("questions").get(0).get("codingProblem").get("id").asLong();
+
+        when(codeExecutionClient.execute(any()))
+                .thenReturn(new CodeExecutionClient.ExecutionResult(
+                        true, CodingVerdict.ACCEPTED, true, "Accepted", "3", null, null, 19, 12000
+                ))
+                .thenReturn(new CodeExecutionClient.ExecutionResult(
+                        true, CodingVerdict.ACCEPTED, true, "Accepted", "6", null, null, 21, 12000
+                ));
+
+        RunOrSubmitCodeRequest codeSubmitReq = new RunOrSubmitCodeRequest(
+                codingProblemId, attemptId, CodingLanguage.JAVA_21, "public class Main { public static void main(String[] a) {} }"
+        );
+        mockMvc.perform(post("/api/coding/submit")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(codeSubmitReq)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verdict").value("ACCEPTED"));
+
+        mockMvc.perform(post("/api/exams/" + attemptId + "/submit")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.correctCount").value(1))
+                .andExpect(jsonPath("$.skippedCount").value(0))
+                .andExpect(jsonPath("$.score").value(1.00));
     }
 }
