@@ -4,15 +4,11 @@ import {
   AlertTriangle,
   Bookmark,
   CheckCircle2,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
   Clock,
-  Code2,
   Eraser,
   Eye,
-  Layers,
   Lock,
   Maximize2,
   Moon,
@@ -35,7 +31,6 @@ import {
   ExamSession,
   PracticeFeedback,
   SavedResponseItem,
-  SessionQuestion,
 } from '../types/exam';
 
 function formatTimer(totalSec: number): string {
@@ -79,7 +74,6 @@ export const ExamRunnerPage: React.FC = () => {
   const [codingCodeMap, setCodingCodeMap] = useState<Record<string, string>>({});
   const [codingResults, setCodingResults] = useState<Record<number, CodingSubmission>>({});
   const [codingSubmittedIds, setCodingSubmittedIds] = useState<Record<number, boolean>>({});
-  const [expandedSections, setExpandedSections] = useState<Record<number, boolean>>({});
   const [compactRightSidebar, setCompactRightSidebar] = useState(false);
 
   const activeQuestionStartRef = useRef<number>(Date.now());
@@ -125,7 +119,6 @@ export const ExamRunnerPage: React.FC = () => {
         setResponses(map);
         setCodingResults(restoredCodingRes);
         setCodingSubmittedIds(restoredCodingDone);
-        setExpandedSections({ [data.activeSectionOrder]: true });
 
         // Jump to first question in active section
         const firstActiveIdx = data.questions.findIndex(
@@ -362,7 +355,6 @@ export const ExamRunnerPage: React.FC = () => {
     try {
       const updated = await examService.advanceSection(numericAttemptId);
       setSession(updated);
-      setExpandedSections((prev) => ({ ...prev, [updated.activeSectionOrder]: true }));
       const idx = updated.questions.findIndex(
         (q) => q.sectionOrder === updated.activeSectionOrder
       );
@@ -430,11 +422,6 @@ export const ExamRunnerPage: React.FC = () => {
     const total = session.questions.length;
     return { answered, marked, unanswered: Math.max(0, total - answered), total };
   }, [session, responses, codingSubmittedIds]);
-
-  const totalUniqueTopics = useMemo(() => {
-    if (!session) return 0;
-    return new Set(session.questions.map((q) => q.topic)).size;
-  }, [session]);
 
   const enterFullscreen = async () => {
     setFullscreenError(null);
@@ -575,222 +562,15 @@ export const ExamRunnerPage: React.FC = () => {
         </div>
       )}
 
-      {/* 3-Panel Main Workspace */}
+      {/* 2-Section Main Workspace: Left (Question / Coding IDE), Right (Stopwatch + Classic Question Palette + Submit) */}
       <div
-        className={`mx-auto grid gap-4 p-4 ${
-          currentQuestion.questionType === 'CODING'
-            ? compactRightSidebar
-              ? 'max-w-[1680px] lg:grid-cols-[290px_1fr]'
-              : 'max-w-[1680px] lg:grid-cols-[285px_1fr_235px]'
-            : 'max-w-[1440px] lg:grid-cols-[295px_1fr_260px]'
+        className={`mx-auto grid max-w-[1640px] gap-4 p-4 ${
+          currentQuestion.questionType === 'CODING' && compactRightSidebar
+            ? 'lg:grid-cols-1'
+            : 'lg:grid-cols-[1fr_305px]'
         }`}
       >
-        {/* LEFT PANEL: Section & Topic Question Navigator */}
-        <aside className={`flex flex-col rounded-xl border p-3.5 ${cardBg}`}>
-          <div className="border-b border-borderSubtle pb-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
-                <Layers className="h-4 w-4 text-emerald-400" />
-                <h2 className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-                  Sections &amp; Topics
-                </h2>
-              </div>
-              <span className="rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
-                {totalUniqueTopics} Topics
-              </span>
-            </div>
-            <div className="mt-2.5 flex items-center justify-between text-[11px]">
-              <span className={subText}>Exam Completion</span>
-              <span className="font-mono font-bold text-emerald-400">
-                {counts.answered}/{counts.total} Done
-              </span>
-            </div>
-            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-              <div
-                className="h-full rounded-full bg-emerald-500 transition-all"
-                style={{
-                  width: `${counts.total > 0 ? Math.round((counts.answered / counts.total) * 100) : 0}%`,
-                }}
-              />
-            </div>
-          </div>
-
-          <div className="mt-3 max-h-[calc(100vh-290px)] flex-1 space-y-2.5 overflow-y-auto pr-1">
-            {session.sections.map((sec) => {
-              const secQuestions = session.questions.filter(
-                (q) => q.sectionOrder === sec.sectionOrder
-              );
-              if (secQuestions.length === 0) return null;
-
-              const locked = isQuestionLocked(sec.sectionOrder);
-              const isActiveSection = secQuestions.some(
-                (q) => q.examQuestionId === currentQuestion.examQuestionId
-              );
-              const isExpanded =
-                !locked && (expandedSections[sec.sectionOrder] ?? isActiveSection);
-
-              const topicGroups: Array<{ topic: string; questions: SessionQuestion[] }> = [];
-              const topicMap = new Map<string, SessionQuestion[]>();
-              for (const q of secQuestions) {
-                let bucket = topicMap.get(q.topic);
-                if (!bucket) {
-                  bucket = [];
-                  topicMap.set(q.topic, bucket);
-                  topicGroups.push({ topic: q.topic, questions: bucket });
-                }
-                bucket.push(q);
-              }
-
-              const secAnswered = secQuestions.filter((q) => {
-                if (q.questionType === 'CODING') return Boolean(codingSubmittedIds[q.examQuestionId]);
-                const r = responses[q.examQuestionId];
-                return r?.selectedOptionId !== null && r?.selectedOptionId !== undefined;
-              }).length;
-
-              return (
-                <div
-                  key={sec.sectionId}
-                  className={`overflow-hidden rounded-xl border transition ${
-                    isActiveSection
-                      ? 'border-emerald-500/45 bg-emerald-500/5'
-                      : 'border-borderSubtle bg-canvas/50'
-                  }`}
-                >
-                  <button
-                    type="button"
-                    disabled={locked}
-                    onClick={() =>
-                      setExpandedSections((prev) => ({
-                        ...prev,
-                        [sec.sectionOrder]: !isExpanded,
-                      }))
-                    }
-                    className={`flex w-full items-start justify-between gap-2 p-2.5 text-left ${
-                      locked ? 'cursor-not-allowed opacity-60' : 'hover:bg-white/5'
-                    }`}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className="truncate text-xs font-bold">{sec.title}</span>
-                      </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
-                        <span className="rounded border border-borderSubtle bg-surface px-1.5 py-0.5 font-mono text-slate-300">
-                          {secQuestions.length} Qs
-                        </span>
-                        <span className="rounded border border-indigo-500/35 bg-indigo-500/10 px-1.5 py-0.5 font-mono text-indigo-300">
-                          {topicGroups.length} {topicGroups.length === 1 ? 'Topic' : 'Topics'}
-                        </span>
-                        <span className="font-mono font-semibold text-emerald-400">
-                          {secAnswered}/{secQuestions.length}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="mt-0.5 flex items-center gap-1">
-                      {locked ? (
-                        <Lock className="h-3.5 w-3.5 text-slate-500" />
-                      ) : isExpanded ? (
-                        <ChevronUp className="h-4 w-4 text-slate-400" />
-                      ) : (
-                        <ChevronDown className="h-4 w-4 text-slate-400" />
-                      )}
-                    </div>
-                  </button>
-
-                  {isExpanded && (
-                    <div className="space-y-2 border-t border-borderSubtle/70 p-2.5">
-                      {topicGroups.map((tg) => (
-                        <div
-                          key={tg.topic}
-                          className="rounded-lg border border-borderSubtle/80 bg-surface/60 p-2"
-                        >
-                          <div className="mb-2 flex items-center justify-between gap-2">
-                            <span className="truncate text-[11px] font-semibold text-slate-200">
-                              {tg.topic}
-                            </span>
-                            <span className="shrink-0 rounded-full border border-borderSubtle bg-canvas px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-300">
-                              {tg.questions.length}
-                            </span>
-                          </div>
-
-                          <div className="grid grid-cols-5 gap-1.5">
-                            {tg.questions.map((q) => {
-                              const idx = session.questions.findIndex(
-                                (item) => item.examQuestionId === q.examQuestionId
-                              );
-                              const resp = responses[q.examQuestionId];
-                              const codingSub = codingResults[q.examQuestionId];
-                              const isCurrent = idx === currentIndex;
-                              const answered =
-                                q.questionType === 'CODING'
-                                  ? Boolean(codingSubmittedIds[q.examQuestionId])
-                                  : resp?.selectedOptionId !== null &&
-                                    resp?.selectedOptionId !== undefined;
-                              const marked = resp?.markedForReview;
-
-                              let colorClass = darkExamTheme
-                                ? 'border-borderSubtle bg-canvas text-slate-400'
-                                : 'border-slate-300 bg-slate-100 text-slate-700';
-
-                              if (q.questionType === 'CODING' && codingSub) {
-                                colorClass =
-                                  codingSub.verdict === 'ACCEPTED'
-                                    ? 'border-emerald-500 bg-emerald-600/25 text-emerald-300'
-                                    : 'border-amber-500 bg-amber-500/25 text-amber-200';
-                              } else if (answered && marked) {
-                                colorClass = 'border-violet-500 bg-violet-600/30 text-violet-200';
-                              } else if (answered) {
-                                colorClass = 'border-emerald-500 bg-emerald-600/25 text-emerald-300';
-                              } else if (marked) {
-                                colorClass = 'border-amber-500 bg-amber-500/25 text-amber-300';
-                              } else if (resp?.visited) {
-                                colorClass = 'border-rose-500/50 bg-rose-500/15 text-rose-300';
-                              }
-
-                              return (
-                                <button
-                                  key={q.examQuestionId}
-                                  type="button"
-                                  onClick={() => goToIndex(idx)}
-                                  title={`Q${q.questionOrder} · ${q.topic}`}
-                                  className={`relative flex h-8 items-center justify-center gap-0.5 rounded-md border font-mono text-[11px] font-semibold transition ${colorClass} ${
-                                    isCurrent ? 'ring-2 ring-emerald-400' : ''
-                                  } hover:opacity-90`}
-                                >
-                                  {q.questionType === 'CODING' && (
-                                    <Code2 className="h-2.5 w-2.5 shrink-0" />
-                                  )}
-                                  {q.questionOrder}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          <div className={`mt-3 grid grid-cols-2 gap-1.5 border-t border-borderSubtle pt-3 text-[10.5px] ${subText}`}>
-            <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded bg-emerald-500" /> Solved / Ans
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded bg-amber-500" /> Marked / Partial
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded bg-violet-500" /> Ans+Marked
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded bg-rose-500/70" /> Visited
-            </span>
-          </div>
-        </aside>
-
-        {/* CENTER PANEL: Question Statement & Options OR Embedded Coding IDE */}
+        {/* SECTION 1 (MAIN): Question Statement & Options OR Embedded Coding IDE */}
         <section className={`flex flex-col justify-between rounded-xl border p-5 ${cardBg}`}>
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-borderSubtle pb-3.5">
@@ -1020,17 +800,18 @@ export const ExamRunnerPage: React.FC = () => {
           </div>
         </section>
 
-        {/* RIGHT PANEL: Timer, Candidate Info, Submit */}
+        {/* SECTION 2 (RIGHT SIDEBAR): Stopwatch + Question Palette Under Stopwatch + Progress + Submit */}
         {!(currentQuestion.questionType === 'CODING' && compactRightSidebar) && (
         <aside className={`flex flex-col justify-between rounded-xl border p-4 ${cardBg}`}>
-          <div className="space-y-5">
-            <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/10 p-4 text-center">
+          <div className="space-y-4">
+            {/* Stopwatch / Time Remaining */}
+            <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/10 p-3.5 text-center">
               <p className="flex items-center justify-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-300">
                 <Clock className="h-3.5 w-3.5" />
                 {remainingSeconds !== null ? 'Time Remaining' : 'Practice Timer'}
               </p>
               <p
-                className={`mt-2 font-mono text-3xl font-extrabold ${
+                className={`mt-1.5 font-mono text-3xl font-extrabold ${
                   remainingSeconds !== null && remainingSeconds <= 60
                     ? 'text-rose-400'
                     : 'text-white'
@@ -1040,13 +821,103 @@ export const ExamRunnerPage: React.FC = () => {
               </p>
             </div>
 
+            {/* Classic Question Palette Placed Under Stopwatch */}
+            <div className="border-t border-borderSubtle pt-3.5">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-indigo-400">
+                Question Palette
+              </h2>
+
+              <div className="mt-3 max-h-[340px] space-y-4 overflow-y-auto pr-1">
+                {session.sections.map((sec) => {
+                  const secQuestions = session.questions.filter(
+                    (q) => q.sectionOrder === sec.sectionOrder
+                  );
+                  if (secQuestions.length === 0) return null;
+                  const locked = isQuestionLocked(sec.sectionOrder);
+
+                  return (
+                    <div key={sec.sectionId}>
+                      <div className="mb-2 flex items-center justify-between text-[11px] font-semibold">
+                        <span className="truncate">{sec.title}</span>
+                        {locked && <Lock className="h-3.5 w-3.5 text-slate-500" />}
+                      </div>
+                      <div className="grid grid-cols-5 gap-1.5">
+                        {secQuestions.map((q) => {
+                          const idx = session.questions.findIndex(
+                            (item) => item.examQuestionId === q.examQuestionId
+                          );
+                          const resp = responses[q.examQuestionId];
+                          const codingSub = codingResults[q.examQuestionId];
+                          const isCurrent = idx === currentIndex;
+                          const answered =
+                            q.questionType === 'CODING'
+                              ? Boolean(codingSubmittedIds[q.examQuestionId])
+                              : resp?.selectedOptionId !== null &&
+                                resp?.selectedOptionId !== undefined;
+                          const marked = resp?.markedForReview;
+
+                          let colorClass = darkExamTheme
+                            ? 'border-borderSubtle bg-canvas text-slate-400'
+                            : 'border-slate-300 bg-slate-100 text-slate-700';
+
+                          if (q.questionType === 'CODING' && codingSub) {
+                            colorClass =
+                              codingSub.verdict === 'ACCEPTED'
+                                ? 'border-emerald-500 bg-emerald-600/25 text-emerald-300'
+                                : 'border-amber-500 bg-amber-500/25 text-amber-300';
+                          } else if (answered && marked) {
+                            colorClass = 'border-violet-500 bg-violet-600/30 text-violet-200';
+                          } else if (answered) {
+                            colorClass = 'border-emerald-500 bg-emerald-600/25 text-emerald-300';
+                          } else if (marked) {
+                            colorClass = 'border-amber-500 bg-amber-500/25 text-amber-300';
+                          } else if (resp?.visited) {
+                            colorClass = 'border-rose-500/50 bg-rose-500/15 text-rose-300';
+                          }
+
+                          return (
+                            <button
+                              key={q.examQuestionId}
+                              type="button"
+                              disabled={locked}
+                              onClick={() => goToIndex(idx)}
+                              className={`h-8 rounded-lg border font-mono text-xs font-semibold ${colorClass} ${
+                                isCurrent ? 'ring-2 ring-indigo-400' : ''
+                              } ${locked ? 'cursor-not-allowed opacity-40' : 'hover:opacity-90'}`}
+                            >
+                              {q.questionOrder}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className={`mt-3.5 grid grid-cols-2 gap-1.5 border-t border-borderSubtle pt-3 text-[11px] ${subText}`}>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded bg-emerald-500" /> Answered
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded bg-amber-500" /> Marked
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded bg-violet-500" /> Ans+Marked
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded bg-rose-500/70" /> Unanswered
+                </span>
+              </div>
+            </div>
+
             <div className="rounded-lg border border-borderSubtle p-3 text-xs">
               <p className={`text-[11px] uppercase tracking-wider ${subText}`}>Candidate</p>
               <p className="mt-1 font-semibold">{user?.fullName}</p>
               <p className={`font-mono text-[11px] ${subText}`}>{user?.email}</p>
             </div>
 
-            <div className="space-y-2 text-xs">
+            <div className="space-y-1.5 text-xs">
               <p className="font-semibold">Progress Summary</p>
               <div className="flex justify-between">
                 <span className={subText}>Answered</span>
@@ -1061,18 +932,12 @@ export const ExamRunnerPage: React.FC = () => {
                 <span className="font-mono font-bold text-slate-300">{counts.unanswered}</span>
               </div>
             </div>
-
-            <div className={`rounded-lg border border-borderSubtle p-3 text-[11px] ${subText}`}>
-              Shortcuts: <code className="font-mono">1-4</code> select ·{' '}
-              <code className="font-mono">←/→</code> navigate ·{' '}
-              <code className="font-mono">M</code> mark
-            </div>
           </div>
 
           <button
             type="button"
             onClick={() => setShowConfirmSubmit(true)}
-            className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-3 text-sm font-bold text-white hover:bg-emerald-500"
+            className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-3 text-sm font-bold text-white hover:bg-emerald-500"
           >
             <Send className="h-4 w-4" />
             Submit Exam
